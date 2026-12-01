@@ -30,6 +30,14 @@ The audio engine is LiveSkratch's: live sound is written onto a tape (a ring of 
 
 At the present (Live, platter at 1×) the screen shows the live picture itself, at full quality. Frames cost about 50 MB for 45 s of tape; longer tapes keep fewer frames a second (20 for 2 min, 10 for 5 min). If the picture looks ahead of or behind the sound, **Feel → Picture offset** shifts it.
 
+## Invisible Hands: scratch other apps
+
+Skreen has [Invisible Hands](https://linglab.org/invisiblehands/) built in. In the Hands card, start or join a room, then **Send the scratch to…** another app's control: the platter's speed, how hard you're scratching, the platter's angle, direction, how far behind live the needle is, or the fader swings that control around wherever its owner left it.
+
+- **Apps open in the same browser on linglab.org** follow every move directly, frame by frame, without the relay (Invisible Hands' local lane).
+- **Apps elsewhere** (another computer, MEGA·CV) follow through the relay, about 20 times a second and a beat later: modulation more than sync.
+- **Other apps can scratch Skreen:** a remote hand on the record (with the on-screen platter as the controller; 0.625 is playing at 1×, 0.5 is held still), the cut, Live / Record / Loop, and Now. MEGA·CV's LFOs and envelopes make good robot scratchers.
+
 ## Limits
 
 - Tab sharing with sound needs Chrome or Edge on a computer. Safari and phones can't share a tab's sound.

@@ -157,6 +157,11 @@
   .screen-empty[hidden] { display: none; }
   .srcbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; }
   .srcbar .seg button { text-transform: none; letter-spacing: .02em; }
+  .hands-grid { display: grid; grid-template-columns: minmax(260px, 360px) 1fr; gap: 18px; align-items: start; }
+  @media (max-width: 760px) { .hands-grid { grid-template-columns: 1fr; } }
+  .cable { gap: 8px; flex-wrap: wrap; }
+  .cable select { max-width: 240px; }
+  #handsBadge { margin-right: 10px; }
 </style>
 </head>
 <body>
@@ -216,6 +221,7 @@
   <nav class="seg tabs" id="tab"><button data-v="scratch">Scratch</button><button data-v="setup">Setup</button><button data-v="feel">Feel</button></nav>
   <div class="spacer"></div>
   <div class="sub" id="latency"></div>
+  <span id="handsBadge"></span>
   <button class="qbtn" id="helpBtn" title="Help (?)" aria-label="Help">?</button>
 </header>
 
@@ -232,6 +238,11 @@
         <button id="tabPick">Share a different tab…</button>
         <span class="note" style="margin:0" id="screenNote"></span>
       </div>
+    </div>
+    <div class="card screen-card" id="handsCard">
+      <h2>Invisible Hands · scratch other apps</h2>
+      <p class="note">Your scratch can move other apps’ controls, and other apps (MEGA·CV, the console) can scratch Skreen. Apps open in this browser on linglab.org follow every move directly; apps elsewhere follow through the relay, a little later.</p>
+      <div class="hands-grid"><div id="handsPanel"></div><div id="handsCables" class="grow"></div></div>
     </div>
     <div class="col">
       <div class="card">
@@ -413,6 +424,7 @@
   </section>
 </main>
 
+<script src="invisible-hands.js"></script>
 <script type="text/plain" id="dsp-src">// FLUTTER DSP core — shared by the AudioWorklet and the Node test harness.
 // Control tone: s(θ) = cos θ + A3·cos(3θ + π/2), θ advancing at 2π·F0 per second at 1x.
 //  • zero crossings (2 per cycle) give |speed|
@@ -1448,7 +1460,7 @@ function setBar(el, pk) { const db = 20 * Math.log10(Math.max(1e-5, pk)); const 
   el.style.width = w + '%'; el.style.backgroundSize = (w > 0 ? 10000 / w : 100) + '% 100%'; }
 
 function draw() {
-  drawScreen();
+  drawScreen(); remoteHandTick(); cableTick();
   drawPlatter(); drawSpeedMeter(); drawStrip(); autoPilot();
   const sr = ctx ? ctx.sampleRate : SPS;
   const sp = Math.abs(st.rate || 0) < 0.005 ? 0 : st.rate;
@@ -1740,6 +1752,7 @@ const HELP = {
     ['Watching', [
       ['▶', 'Screen', 'Shows the frame under the needle. LIVE in green is the present; red counts how far behind it you are; LOOP is a held tape. The red tick along the bottom is where the needle sits in the picture you can reach. With the mouse as your controller, drag across the picture to scratch.'],
       ['⧉', 'Sources', 'Demo is built in. Tab shares a browser tab’s picture and sound (Chrome; keep Share tab audio on): its sound stays off your speakers, so you hear only the scratch, and the share stays on when you switch tabs. File plays a video on a loop. Camera uses its picture and microphone, and is switched off whenever Skreen is hidden.'],
+      ['✋', 'Invisible Hands', 'Start or join a room in the Hands card. “Send the scratch to…” runs a cable from what the record is doing (platter speed, how hard you’re scratching, platter angle, direction, how far behind live, the fader) to any control of another app in the room: it swings that control around wherever its owner left it. Apps open in this browser on linglab.org follow every move directly; apps elsewhere follow through the relay, about 20 times a second and a little later. Other apps can scratch Skreen too (with the on-screen platter as the controller), cut its sound, switch Live, Record and Loop, and jump to now. Untick “Let others move my controls” to take them back.'],
       ['⏱', 'One tape', 'Each frame is stamped with where the sound was on the tape when it arrived, so picture and sound can’t drift apart. Frames are kept as small pictures: about 50 MB for 45 s. If picture and sound look out of step, use Picture offset on the Feel tab.'],
       ['◎', 'Platter', 'Turns with your deck’s platter. With Virtual platter chosen on the Setup tab, drag it with the mouse to scratch.'],
       ['×', 'Speed, direction, behind live', 'Speed is in multiples of normal (1× = motor speed). Behind live is how far the needle sits behind the audio coming in right now.'],
@@ -2307,6 +2320,113 @@ scr.addEventListener('pointermove', (e) => {
 setInterval(() => { if (sdrag && performance.now() - sdrag.t > 40) { sdrag.v *= 0.3; node.port.postMessage({ type: 'simHand', down: true, v: sdrag.v }); } }, 30);
 const endSdrag = () => { if (!sdrag) return; sdrag = null; scr.classList.remove('dragging'); node.port.postMessage({ type: 'simHand', down: false, v: 0 }); };
 scr.addEventListener('pointerup', endSdrag); scr.addEventListener('pointercancel', endSdrag);
+
+// ---------- Invisible Hands: the scratch moves other apps, and other apps can scratch Skreen ----------
+// Outputs: what the record is doing. Controls: a remote hand on the record, the cut, the play mode, Now.
+// "Send the scratch to…" cables modulate other apps' controls directly: every frame for apps open in this
+// browser on linglab.org (the library's local lane: instant, no relay), 20 a second for apps elsewhere.
+const C01 = (v) => v < 0 ? 0 : v > 1 ? 1 : v;
+let scratchAmt = 0, remoteHand = { v: 0.625, at: 0, down: false };
+const HAND_REST = 0.625;   // the remote hand's value for "playing at 1×": 0.5 is held still, 0 is −4×, 1 is +4×
+const OUTS = [
+  { id: 'speed', label: 'Platter speed', bi: true, get: () => C01(0.5 + (clock.rate || 0) / 8) },
+  { id: 'scratch', label: 'Scratching (how hard)', get: () => scratchAmt },
+  { id: 'angle', label: 'Platter angle', bi: true, get: () => { const sr = ctx ? ctx.sampleRate : 48000, t = (st.pos || 0) / sr * (RPM / 60); return t - Math.floor(t); } },
+  { id: 'direction', label: 'Direction', bi: true, get: () => (clock.rate || 0) > 0.02 ? 1 : (clock.rate || 0) < -0.02 ? 0 : 0.5 },
+  { id: 'behind', label: 'Behind live', get: () => { const { w, p } = engineNow(); return st.tapeLen ? C01((w - p) / st.tapeLen) : 0; } },
+  { id: 'fader', label: 'Fader (sound on)', get: () => C01(st.gain === undefined ? 1 : st.gain) },
+];
+const hands = (typeof InvisibleHands !== 'undefined') ? InvisibleHands.create({
+  app: 'skreen', name: 'Skreen',
+  params: [
+    { id: 'hand', label: 'Scratch the record (on-screen platter)', get: () => remoteHand.v,
+      set: (v) => { remoteHand.v = v; remoteHand.at = performance.now(); } },
+    { id: 'cut', label: 'Cut the sound', kind: 'toggle', get: () => remoteCut ? 1 : 0,
+      set: (v) => { const on = v >= 0.5; if (on !== remoteCut) { remoteCut = on; node && node.port.postMessage({ type: 'softCut', on }); } } },
+    { id: 'mode', label: 'Play mode (Live · Record · Loop)', get: () => st.frozen ? 0.85 : S.mode === 'stay' ? 0.5 : 0.15,
+      set: (v) => setPlayMode(v < 1 / 3 ? 'live' : v < 2 / 3 ? 'record' : 'loop') },
+    { id: 'now', label: 'Jump to now', kind: 'trig', get: () => 0, set: (v) => { if (v >= 0.5 && node) node.port.postMessage({ type: 'jump' }); } },
+  ],
+  outs: OUTS.map(o => ({ id: o.id, label: o.label, get: o.get })),
+}) : null;
+let remoteCut = false;
+
+// a remote hand on the record: it holds the record while it's away from "playing at 1×" or still moving
+function remoteHandTick() {
+  if (!node || !hands) return;
+  const now = performance.now(), localHand = !!(drag || sdrag);
+  const busy = Math.abs(remoteHand.v - HAND_REST) > 0.01 || now - remoteHand.at < 150;
+  if (S.ctrlDev === 'sim' && !localHand && hands.allow && busy) {
+    remoteHand.down = true;
+    node.port.postMessage({ type: 'simHand', down: true, v: (remoteHand.v - 0.5) * 8 });
+  } else if (remoteHand.down && !localHand) {
+    remoteHand.down = false; node.port.postMessage({ type: 'simHand', down: false, v: 0 });
+  }
+}
+
+// ---- cables: a Skreen output swings another app's control, around wherever its owner left it ----
+let cables = store.get('cables', []);   // [{ out, app, p, depth, inv }]: by app slug, so a cable survives reconnects
+const saveCables = () => store.set('cables', cables);
+let lastFar = 0;
+function cableTick() {
+  if (!hands || hands.status !== 'on') return;
+  scratchAmt = scratchAmt * 0.85 + 0.15 * C01(Math.abs((clock.rate || 0) - 1) / 3);
+  const now = performance.now(), farDue = now - lastFar > 50;   // 20 a second for apps beyond this browser
+  if (farDue) lastFar = now;
+  for (const c of cables) {
+    const o = OUTS.find(q => q.id === c.out); if (!o) continue;
+    const there = hands.peers.filter(q => q.app === c.app);
+    if (!there.length) continue;
+    const raw = o.get(), v = Math.max(-1, Math.min(1, (o.bi ? (raw - 0.5) * 2 : raw) * c.depth * (c.inv ? -1 : 1)));
+    for (const q of there) {
+      if (hands.isLocal && hands.isLocal(q)) hands.mod(q, c.p, v);                       // every frame, direct
+      else if (farDue) hands.mod(q, c.p, Math.round(v * 100) / 100);                      // through the relay, gently
+    }
+  }
+}
+function letGo(c) { if (!hands) return; for (const q of hands.peers.filter(q => q.app === c.app)) hands.mod(q, c.p, 0); }
+
+// ---- the Hands card ----
+function handsUI() {
+  const box = $('handsCables'); if (!box || !hands) return;
+  const peers = hands.peers.filter(q => q.params && q.params.length);
+  box.innerHTML = '';
+  if (hands.status !== 'on') { box.innerHTML = '<p class="note">Start or join a room above, then open another app in the same room (or bring in MEGA·CV).</p>'; return; }
+  const ctlOpts = [];
+  for (const q of peers) for (const p of q.params) if ((p.kind || 'cont') === 'cont') ctlOpts.push([q.app + '|' + p.id, `${q.name}: ${p.label}`]);
+  cables.forEach((c, i) => {
+    const row = document.createElement('div'); row.className = 'row cable';
+    const os = document.createElement('select'); OUTS.forEach(o => os.add(new Option(o.label, o.id, false, o.id === c.out)));
+    const ds = document.createElement('select'); const key = c.app + '|' + c.p;
+    if (!ctlOpts.some(o => o[0] === key)) ds.add(new Option(`${c.app}: ${c.p} (not here)`, key, false, true));
+    ctlOpts.forEach(([v, t]) => ds.add(new Option(t, v, false, v === key)));
+    const dep = document.createElement('input'); dep.type = 'range'; dep.min = 0; dep.max = 1; dep.step = 0.01; dep.value = c.depth; dep.className = 'grow'; dep.title = 'How far it swings';
+    const inv = document.createElement('button'); inv.textContent = c.inv ? '⇅ flipped' : '⇅'; inv.title = 'Flip the direction'; inv.classList.toggle('on', !!c.inv);
+    const del = document.createElement('button'); del.textContent = '✕'; del.title = 'Pull the cable out';
+    const where = document.createElement('span'); where.className = 'note'; where.style.margin = '0';
+    const there = hands.peers.filter(q => q.app === c.app);
+    where.textContent = !there.length ? '' : there.every(q => hands.isLocal(q)) ? 'direct' : 'via relay';
+    os.onchange = () => { letGo(c); c.out = os.value; saveCables(); };
+    ds.onchange = () => { letGo(c); [c.app, c.p] = ds.value.split('|'); saveCables(); handsUI(); };
+    dep.oninput = () => { c.depth = +dep.value; saveCables(); };
+    inv.onclick = () => { c.inv = !c.inv; saveCables(); handsUI(); };
+    del.onclick = () => { letGo(c); cables.splice(i, 1); saveCables(); handsUI(); };
+    row.append(os, document.createTextNode('→'), ds, dep, inv, del, where);
+    box.appendChild(row);
+  });
+  const add = document.createElement('button'); add.textContent = '+ Send the scratch to…';
+  add.disabled = !ctlOpts.length; add.title = ctlOpts.length ? '' : 'Nothing in this room has a control to move yet';
+  add.onclick = () => { const [a, p] = ctlOpts[0][0].split('|'); cables.push({ out: 'speed', app: a, p, depth: 0.5, inv: false }); saveCables(); handsUI(); };
+  const r = document.createElement('div'); r.className = 'row'; r.appendChild(add); box.appendChild(r);
+  if (!ctlOpts.length) box.insertAdjacentHTML('beforeend', '<p class="note">Nobody here has a control to move yet. Open another app with Invisible Hands in this room.</p>');
+}
+if (hands) {
+  $('handsPanel').appendChild(hands.panel());
+  $('handsBadge').appendChild(hands.badge({ label: 'Hands' }));
+  hands.on('peers', handsUI); hands.on('status', handsUI);
+  handsUI();
+  setInterval(handsUI, 3000);   // keeps "direct" / "via relay" honest as tabs come and go
+} else { $('handsCard').style.display = 'none'; }
 
 // ---------- boot ----------
 syncButtons(); showCal();
