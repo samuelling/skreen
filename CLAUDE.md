@@ -10,7 +10,7 @@ Skreen is LiveSkratch's web app (samuelling/scratcher) with a video track added 
 
 ## Invisible Hands
 
-`invisible-hands.js` is a copy of the library from samuelling/invisiblehands (with its local lane). Refresh it from there when the library changes. Skreen's outputs, controls and cables are in `src/app.html` ("Invisible Hands: the scratch moves other apps"). Cables are saved by app slug and control id, not peer id. Send to peers on the local lane every frame; throttle everything else to 20 a second.
+`invisible-hands.js` is a copy of the library from samuelling/invisiblehands (with its local lane). Refresh it from there when the library changes. Skreen's outputs, controls and cables are in `src/app.html` ("Invisible Hands: the scratch moves other apps"). Cables are saved by app slug and control id, not peer id. Send to peers on the local lane every frame; throttle everything else to 20 a second. LiveSkratch has the same block (without the video): a change to one goes into the other.
 
 ## Never listen in the background
 
