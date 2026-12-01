@@ -1,0 +1,1786 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SKREEN — scratch video like a record</title>
+<link rel="icon" type="image/png" href="icon-180.png"><link rel="apple-touch-icon" href="icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  /* ---- LIVESKRATCH · synth-screen theme: black screen, thin line art, sparse crisp colour (Gain Control palette) ---- */
+  :root {
+    --bg: #000; --ink: #e9e6ff; --dim: #7b7890; --line: #3a3842; --deep: #36346e;
+    --R: #ff3b5c; --B: #6b8cff; --G: #00e39a; --A: #ffb547; --V: #9c7bff; --K: #ff95ae;
+    --hot: var(--R); --ok: var(--G); --warn: var(--A); --blue: var(--B); --cyan: var(--B);
+    --mono: "Saira Condensed", "Arial Narrow", sans-serif;
+    --wide: "Saira Condensed", "Arial Narrow", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink); font: 500 15px/1.35 var(--mono); letter-spacing: 0.02em; }
+  header { display: flex; align-items: center; gap: 14px; padding: 14px 22px; border-bottom: 1.5px solid var(--line); }
+  header h1 { margin: 0; font: 600 26px/1 var(--wide); letter-spacing: 0.08em; text-transform: uppercase; }
+  header h1 span { color: var(--R); }
+  header .badge { font: 600 11px/1 var(--mono); letter-spacing: 0.14em; color: var(--B); border: 1.5px solid var(--B); padding: 3px 7px; border-radius: 4px; }
+  header .sub { color: var(--dim); font: 500 13px var(--mono); letter-spacing: 0.08em; text-transform: uppercase; }
+  header .spacer { flex: 1; }
+  button, select, input[type=file]::file-selector-button {
+    background: transparent; color: var(--ink); border: 1.5px solid var(--ink); border-radius: 6px;
+    padding: 5px 12px; font: 600 13px/1.2 var(--mono); letter-spacing: 0.1em; text-transform: uppercase; cursor: pointer;
+  }
+  select { background: #000; text-transform: none; letter-spacing: 0.02em; font-weight: 500; border-color: var(--line); }
+  button:hover, select:hover { border-color: var(--G); color: var(--G); }
+  button:active { background: var(--ink); color: #000; }
+  button.primary { background: var(--G); border-color: var(--G); color: #000; }
+  button.primary:hover { color: #000; filter: brightness(1.1); }
+  button.on { background: var(--ink); border-color: var(--ink); color: #000; }
+  select { max-width: 100%; }
+  main { padding: 18px 22px 44px; }
+  .tab { display: none; gap: 18px; grid-template-columns: minmax(320px, 1fr) minmax(320px, 1fr); align-items: start; }
+  .tab.on { display: grid; }
+  #tab-scratch.on { grid-template-columns: minmax(340px, 1.2fr) minmax(320px, 1fr); }
+  @media (max-width: 900px) { .tab.on, #tab-scratch.on { grid-template-columns: 1fr; } }
+  .col { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+  header .tabs { margin-left: 10px; }
+  header .tabs button { padding: 6px 16px; font-size: 14px; }
+  .playmode button { min-width: 84px; }
+  .playmode button[data-v=record].on { background: var(--R); color: #000; }
+  .playmode button[data-v=loop].on { background: var(--A); color: #000; }
+  .playmode button[data-v=live].on { background: var(--G); color: #000; }
+  .qbtn { width: 32px; height: 32px; padding: 0; border-radius: 50%; font-size: 16px; border-color: var(--B); color: var(--B); }
+  .modal { position: fixed; inset: 0; z-index: 20; background: rgba(0,0,0,0.94); display: flex; align-items: flex-start; justify-content: center; overflow-y: auto; padding: 48px 16px; }
+  .modal[hidden] { display: none; }
+  .sheet { width: 100%; max-width: 640px; border: 1.5px solid var(--line); border-radius: 12px; padding: 20px 22px; background: #000; }
+  .sheet-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+  .sheet h3 { margin: 0; font: 600 20px/1.1 var(--wide); letter-spacing: 0.1em; text-transform: uppercase; }
+  .sheet h4 { margin: 18px 0 8px; font: 600 12px/1 var(--wide); letter-spacing: 0.16em; color: var(--dim); text-transform: uppercase; }
+  .hitem { display: grid; grid-template-columns: 26px 1fr; gap: 10px; margin: 10px 0; }
+  .hitem .ic { color: var(--G); font: 600 16px/1.2 var(--mono); text-align: center; }
+  .hitem b { display: block; font-weight: 600; }
+  .hitem p { margin: 2px 0 0; color: var(--dim); font-size: 14px; }
+  .walk .big { font: 600 44px/1 var(--wide); color: var(--G); margin: 8px 0 10px; }
+  .walk h3 { margin-bottom: 14px; }
+  .walk ul { list-style: none; padding: 0; margin: 0; }
+  .walk li { position: relative; padding-left: 18px; margin: 0 0 11px; font-size: 16px; }
+  .walk li::before { content: ''; position: absolute; left: 0; top: 8px; width: 6px; height: 6px; border-radius: 50%; background: var(--G); }
+  .dots { display: inline-flex; gap: 6px; }
+  .dots i { width: 7px; height: 7px; border-radius: 50%; border: 1.5px solid var(--dim); }
+  .dots i.on { background: var(--G); border-color: var(--G); }
+  .card { position: relative; background: transparent; border: 1.5px solid var(--line); border-radius: 10px; padding: 16px; }
+  .card h2 { margin: 0 0 12px; font: 600 13px/1 var(--wide); letter-spacing: 0.16em; color: var(--dim); text-transform: uppercase; }
+  .card h2::before { content: ''; display: inline-block; width: 9px; height: 9px; margin-right: 8px; border: 1.5px solid var(--B); border-radius: 50%; vertical-align: -1px; }
+  .stage { display: flex; flex-direction: column; gap: 18px; }
+  .deck { display: grid; grid-template-columns: auto 1fr; gap: 22px; align-items: center; }
+  @media (max-width: 640px) { .deck { grid-template-columns: 1fr; } }
+  #platter { width: 300px; height: 300px; touch-action: none; cursor: grab; display: block; }
+  #platter.dragging { cursor: grabbing; }
+  .readouts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .ro { border: 1.5px solid var(--line); border-radius: 8px; padding: 8px 12px; }
+  .ro .k { font: 600 11px/1 var(--wide); letter-spacing: 0.16em; color: var(--dim); }
+  .ro .v { font: 500 34px/1.05 var(--mono); margin-top: 4px; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .ro .v small { font-size: 14px; color: var(--dim); }
+  #roSpeed { color: var(--B); } #roDir { color: var(--G); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; grid-column: 1 / -1; }
+  .chip { font: 600 11px/1 var(--wide); letter-spacing: 0.14em; padding: 5px 9px 5px 22px; border-radius: 4px; border: 1.5px solid var(--line);
+          color: var(--dim); position: relative; }
+  .chip::before { content: ''; position: absolute; left: 8px; top: 50%; width: 7px; height: 7px; margin-top: -4.5px; border-radius: 50%; border: 1.5px solid var(--line); }
+  .chip.lit { color: var(--ink); border-color: var(--ink); }
+  .chip.sig.lit::before { background: var(--G); border-color: var(--G); }
+  .chip.lock.lit::before { background: var(--B); border-color: var(--B); }
+  .chip.live.lit::before { background: var(--R); border-color: var(--R); }
+  .chip.frz.lit::before { background: var(--A); border-color: var(--A); }
+  canvas.strip { cursor: pointer; width: 100%; height: 90px; display: block; background: #000; border-radius: 8px; border: 1.5px solid var(--line); }
+  canvas.meter { width: 100%; height: 26px; display: block; background: #000; }
+  .row { display: flex; align-items: center; gap: 8px; margin: 9px 0; flex-wrap: wrap; }
+  .row label { min-width: 92px; color: var(--dim); font: 600 12px/1.3 var(--wide); letter-spacing: 0.12em; text-transform: uppercase; }
+  .row .grow { flex: 1; min-width: 120px; }
+  .row output { font: 500 15px var(--mono); color: var(--B); min-width: 56px; text-align: right; font-variant-numeric: tabular-nums; }
+  input[type=range] { accent-color: var(--G); }
+  .seg { display: inline-flex; border: 1.5px solid var(--ink); border-radius: 6px; overflow: hidden; }
+  .seg button { border: 0; border-radius: 0; padding: 5px 11px; border-right: 1.5px solid var(--ink); }
+  .seg button:last-child { border-right: 0; }
+  .seg button:hover { color: var(--G); }
+  .seg button.on { background: var(--ink); color: #000; }
+  .note { color: var(--dim); font-size: 14px; margin: 6px 0 0; }
+  .note b { color: var(--ink); font-weight: 600; }
+  .meters { display: grid; grid-template-columns: 70px 1fr; gap: 7px 8px; align-items: center; font: 600 11px var(--wide); letter-spacing: 0.12em; color: var(--dim); text-transform: uppercase; }
+  .bar { height: 10px; border: 1.5px solid var(--line); border-radius: 3px; overflow: hidden; padding: 1.5px; }
+  .bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--G) 0%, var(--G) 72%, var(--A) 86%, var(--R) 100%) 0 0 / 100% 100%;
+           -webkit-mask: repeating-linear-gradient(90deg, #000 0 3px, transparent 3px 5px); mask: repeating-linear-gradient(90deg, #000 0 3px, transparent 3px 5px); }
+  .calres { font: 500 15px var(--mono); color: var(--dim); }
+  .calres.good { color: var(--G); } .calres.bad { color: var(--R); }
+  details summary { cursor: pointer; color: var(--dim); font: 600 13px/1 var(--wide); letter-spacing: 0.16em; text-transform: uppercase; }
+  details ol { padding-left: 18px; margin: 10px 0 0; color: var(--ink); font-size: 15px; }
+  details li { margin-bottom: 6px; }
+  kbd { font: 600 12px var(--mono); color: var(--B); border: 1.5px solid var(--B); border-radius: 4px; padding: 0 5px; }
+  code { font: 500 14px var(--mono); color: var(--B); }
+  .pad { height: 92px; border-radius: 12px; border: 1.5px solid var(--G); display: flex; flex-direction: column;
+         align-items: center; justify-content: center; gap: 3px; touch-action: none; user-select: none; cursor: pointer; margin-top: 6px;
+         background: repeating-linear-gradient(135deg, rgba(0,227,154,0.10) 0 2px, transparent 2px 8px); color: var(--G); }
+  .pad b { font: 600 18px var(--wide); letter-spacing: 0.16em; text-transform: uppercase; }
+  .pad span { font: 600 11px var(--wide); color: var(--dim); letter-spacing: .18em; }
+  .pad.off { border-color: var(--R); color: var(--R); background: transparent; }
+  .pad.down { background: var(--R); color: #000; border-color: var(--R); }
+  .pad.down span { color: #000; }
+  .pad.down:not(.off) { background: var(--G); border-color: var(--G); }
+  .xf { position: relative; height: 64px; margin-top: 4px; touch-action: none; cursor: ew-resize; user-select: none; }
+  .xf .slot { position: absolute; left: 0; right: 0; top: 30px; height: 4px; border-top: 1.5px solid var(--ink); }
+  .xf .zone { position: absolute; top: -6px; bottom: -6px; border: 1.5px solid var(--G); border-radius: 3px; }
+  .xf .knob { position: absolute; top: 8px; width: 30px; height: 46px; margin-left: -15px; border-radius: 6px; background: #000; border: 1.5px solid var(--ink); }
+  .xf .knob::after { content: ''; position: absolute; left: 12.5px; top: 7px; bottom: 7px; width: 2px; background: var(--G); }
+  .xf.cut .knob::after { background: var(--R); }
+  .xf .lbl { position: absolute; top: 46px; font: 600 11px var(--wide); color: var(--dim); letter-spacing: .14em; }
+  #gate-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.96); display: flex; align-items: center; justify-content: center; z-index: 10; }
+  #gate-overlay .box { max-width: 480px; text-align: center; padding: 28px; }
+  #gate-overlay h2 { font: 600 44px/1 var(--wide); letter-spacing: 0.08em; margin: 0 0 14px; text-transform: uppercase; }
+  #gate-overlay h2 span { color: var(--R); }
+  #gate-overlay p { color: var(--dim); font-size: 16px; }
+  .err { color: var(--R); font-size: 14px; min-height: 1em; }
+  /* ---- SKREEN: the guided steps and the screen ---- */
+  #gate-overlay { align-items: flex-start; overflow-y: auto; }
+  #gate-overlay .box.steps { max-width: 760px; text-align: left; padding: 34px 24px 48px; }
+  #gate-overlay .lede { color: var(--ink); font-size: 18px; margin: 0 0 22px; }
+  .step { border-top: 1.5px solid var(--line); padding: 16px 0 6px; }
+  .step h4 { margin: 0 0 12px; font: 600 15px/1 var(--wide); letter-spacing: .14em; text-transform: uppercase; color: var(--ink); display: flex; align-items: center; gap: 10px; }
+  .step h4 i { font-style: normal; width: 26px; height: 26px; border-radius: 50%; border: 1.5px solid var(--G); color: var(--G); display: inline-flex; align-items: center; justify-content: center; }
+  .choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
+  .choices button { text-align: left; padding: 12px 14px; font-size: 15px; text-transform: none; letter-spacing: .02em; border-color: var(--line); min-height: 64px; }
+  .choices button small { display: block; color: var(--dim); font-weight: 500; font-size: 13px; margin-top: 3px; }
+  .choices button.on { background: #000; color: var(--G); border-color: var(--G); box-shadow: inset 0 0 0 1px var(--G); }
+  .choices button.on small { color: var(--ink); }
+  button.big { font-size: 18px; padding: 12px 34px; }
+  .screen-card { grid-column: 1 / -1; }
+  .screen-wrap { position: relative; width: 100%; max-height: 64vh; aspect-ratio: 16 / 9; margin: 0 auto; background: #000; border: 1.5px solid var(--line); border-radius: 8px; overflow: hidden; touch-action: none; }
+  #screen { width: 100%; height: 100%; display: block; cursor: grab; }
+  #screen.dragging { cursor: grabbing; }
+  .screen-empty { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; color: var(--dim); text-align: center; padding: 20px; }
+  .screen-empty[hidden] { display: none; }
+  .srcbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; }
+  .srcbar .seg button { text-transform: none; letter-spacing: .02em; }
+</style>
+</head>
+<body>
+<div id="gate-overlay">
+  <div class="box steps">
+    <h2>SKREEN<span style="color:var(--hot)">.</span></h2>
+    <p class="lede">Scratch video like a record. Picture and sound go onto one tape, so when the needle moves, both move together.</p>
+    <div class="step">
+      <h4><i>1</i> What do you want to scratch?</h4>
+      <div class="choices" id="pickSrc">
+        <button data-v="test">▶ Demo video<small>Built in. Nothing to set up.</small></button>
+        <button data-v="tab">⧉ A browser tab<small>YouTube, or anything playing in Chrome.</small></button>
+        <button data-v="vfile">🎞 A video file<small>MP4, QuickTime… <span id="vfileName"></span></small></button>
+        <button data-v="cam">◉ A camera<small>Its picture, with its microphone.</small></button>
+      </div>
+    </div>
+    <div class="step">
+      <h4><i>2</i> How will you scratch it?</h4>
+      <div class="choices" id="pickCtl">
+        <button data-v="sim">↔ Mouse or trackpad<small>Drag the picture, or the platter, to scratch.</small></button>
+        <button data-v="deck">◎ WOW, turntable or SC-1000<small>Through an audio interface. You’ll pick its input next.</small></button>
+      </div>
+    </div>
+    <div class="step">
+      <h4><i>3</i> Scratch</h4>
+      <button class="primary big" id="startBtn">Start</button>
+      <p class="note" id="stepNote"></p>
+      <p class="err" id="startErr"></p>
+    </div>
+    <p class="note">Works best in <b>Chrome</b>: it can share a tab’s picture and sound, and passes all of an audio interface’s channels. <button id="gateWalk">How it works</button></p>
+  </div>
+</div>
+<input type="file" id="vfilePick" accept="video/*,.mov,.mp4,.m4v,.webm" hidden>
+
+<div class="modal" id="walk" hidden>
+  <div class="sheet walk">
+    <div class="sheet-top"><span class="dots" id="walkDots"></span><button id="walkSkip">Skip</button></div>
+    <div id="walkBody"></div>
+    <div class="row" style="justify-content:space-between;margin-top:18px">
+      <button id="walkBack">Back</button>
+      <button class="primary" id="walkNext">Next</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="help" hidden>
+  <div class="sheet">
+    <div class="sheet-top"><h3 id="helpTitle">Help</h3><button id="helpDone">Done</button></div>
+    <div id="helpBody"></div>
+    <div class="row" style="margin-top:16px"><button id="helpWalk">Show the first-time walkthrough</button></div>
+  </div>
+</div>
+
+<header>
+  <h1>SKREEN<span>.</span></h1>
+  <span class="badge">SK-1</span>
+  <nav class="seg tabs" id="tab"><button data-v="scratch">Scratch</button><button data-v="setup">Setup</button><button data-v="feel">Feel</button></nav>
+  <div class="spacer"></div>
+  <div class="sub" id="latency"></div>
+  <button class="qbtn" id="helpBtn" title="Help (?)" aria-label="Help">?</button>
+</header>
+
+<main>
+  <!-- ================= SCRATCH ================= -->
+  <section class="tab" id="tab-scratch">
+    <div class="card screen-card">
+      <div class="screen-wrap">
+        <canvas id="screen" width="1280" height="720"></canvas>
+        <div class="screen-empty" id="screenEmpty"></div>
+      </div>
+      <div class="srcbar">
+        <div class="seg" id="srcSeg"><button data-v="test">▶ Demo</button><button data-v="tab">⧉ Tab</button><button data-v="vfile">🎞 File</button><button data-v="cam">◉ Camera</button></div>
+        <button id="tabPick">Share a different tab…</button>
+        <span class="note" style="margin:0" id="screenNote"></span>
+      </div>
+    </div>
+    <div class="col">
+      <div class="card">
+        <div class="deck">
+          <canvas id="platter" width="600" height="600"></canvas>
+          <div class="readouts">
+            <div class="ro"><div class="k">SPEED</div><div class="v" id="roSpeed">0.00<small>×</small></div></div>
+            <div class="ro"><div class="k" id="lagKey">BEHIND LIVE</div><div class="v" id="roLag">0<small>ms</small></div></div>
+            <div class="ro"><div class="k">DIRECTION</div><div class="v" id="roDir">→</div></div>
+            <div class="ro"><div class="k">FADER</div><div class="v" id="roFader">0<small>%</small></div></div>
+            <div class="chips">
+              <span class="chip sig" id="chSig">SIGNAL</span>
+              <span class="chip lock" id="chLock">1× LOCK</span>
+              <span class="chip live" id="chLive">LIVE</span>
+              <span class="chip frz" id="chFrz">FROZEN</span>
+            </div>
+            <canvas class="meter" id="speedMeter" width="600" height="52" style="grid-column:1/-1"></canvas>
+          </div>
+        </div>
+        <div class="meters" style="margin-top:14px">
+          <span id="mCtrlLbl">WOW in</span><div class="bar"><i class="mCtrl"></i></div>
+          <span>live in</span><div class="bar"><i class="mLive"></i></div>
+          <span>out</span><div class="bar"><i class="mOut"></i></div>
+        </div>
+      </div>
+      <div class="card" id="simCard">
+        <h2>Virtual platter</h2>
+        <p class="note" style="margin-top:0">Control is set to <b>Virtual platter</b>: drag the record with the mouse. The app plays the same control signal a WOW or timecode deck would and runs it through the real decoder.</p>
+        <div class="row">
+          <button id="simMotor" class="on">Motor on</button>
+          <label style="min-width:auto">WOW fader</label>
+          <input type="range" id="simFader" class="grow" min="0" max="1" step="0.01" value="1">
+        </div>
+      </div>
+    </div>
+    <div class="col">
+      <div class="card">
+        <h2>Fader · <span id="xfState">open</span></h2>
+        <div class="pad" id="pad"><b id="padLbl">Tap to cut</b><span id="padSub">sound on</span></div>
+        <div class="xf" id="xf">
+          <div class="slot"><div class="zone" id="xfZone"></div></div>
+          <span class="lbl" style="left:0" id="xfLblA">SCRATCH ◂</span>
+          <span class="lbl" style="right:0" id="xfLblB">▸ CUT</span>
+          <div class="knob" id="xfKnob"></div>
+        </div>
+        <p class="note" id="xfNote"></p>
+      </div>
+      <div class="card">
+        <h2>Tape · <span id="tapeLbl">last 45 s of live input</span></h2>
+        <canvas class="strip" id="strip" width="1600" height="180"></canvas>
+        <div class="row" style="margin-bottom:0">
+          <div class="seg playmode" id="playMode"><button data-v="live" title="1">Live</button><button data-v="record" title="2">Record</button><button data-v="loop" title="F">Loop <kbd>F</kbd></button></div>
+          <button id="jumpBtn" title="Space">Now <kbd>Space</kbd></button>
+          <span class="note" style="margin:0">Hold <kbd>C</kbd> to cut</span>
+        </div>
+        <p class="note" id="playNote"></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= SETUP ================= -->
+  <section class="tab" id="tab-setup">
+    <div class="col">
+      <div class="card">
+        <h2>Control signal</h2>
+        <div class="row"><label>From</label><select id="ctrlDev" class="grow"></select></div>
+        <div class="row"><label>Signal</label>
+          <div class="seg" id="control"><button data-v="wow">WOW tone</button><button data-v="timecode">Stereo timecode</button></div>
+        </div>
+        <div class="row" id="tcRow"><label>Timecode</label>
+          <div class="seg" id="tcType"><button data-v="1000">Serato · LiveSkratch</button><button data-v="2000">Traktor</button></div>
+        </div>
+        <div class="row ctrlChRow"><label id="ctrlALbl">WOW on</label><select id="ctrlA"></select>
+          <span id="ctrlBWrap"><label style="min-width:auto;margin:0 6px 0 10px">R on</label><select id="ctrlB"></select></span></div>
+        <p class="note" id="ctrlNote" style="margin-top:0"></p>
+      </div>
+      <div class="card">
+        <h2>What you scratch</h2>
+        <div class="row"><label>From</label><select id="liveDev" class="grow"></select></div>
+        <div class="row" id="liveFileRow" style="display:none"><label>File</label><input type="file" id="liveFile" accept="audio/*" class="grow"></div>
+        <div class="row" id="liveChRow"><label>Live L</label><select id="liveL"></select><label style="min-width:auto;margin:0 6px 0 10px">R</label><select id="liveR"></select></div>
+        <p class="note" id="liveNote" style="margin-top:0"></p>
+      </div>
+      <div class="card">
+        <h2>Output</h2>
+        <div class="row" id="outRow"><label>Device</label><select id="outDev" class="grow"></select></div>
+        <div class="row"><label>Channels</label><select id="outCh"></select><span class="note" style="margin:0" id="outChNote"></span></div>
+        <p class="note" style="margin-top:0">If your interface's direct monitoring blends the raw tone into outputs 1–2, send LiveSkratch to another pair or turn direct monitoring off.</p>
+        <div class="row"><label>Volume</label><input type="range" id="outGain" class="grow" min="0" max="1.5" step="0.01" value="1"><output id="outGainOut">100%</output></div>
+        <div class="meters">
+          <span>WOW in</span><div class="bar"><i class="mCtrl"></i></div>
+          <span>live in</span><div class="bar"><i class="mLive"></i></div>
+          <span>out</span><div class="bar"><i class="mOut"></i></div>
+        </div>
+        <p class="err" id="routeErr"></p>
+      </div>
+    </div>
+    <div class="col">
+      <div class="card" id="wowCard">
+        <h2>WOW setup</h2>
+        <div id="wowNoFs" class="note" style="margin-top:0" hidden>Switching the WOW from the browser needs Chrome or Edge. In other browsers, use <code>wow/scratcher-mode.command</code> on a Mac.</div>
+        <div id="wowFs">
+          <div class="row"><button id="wowPick">Choose the WOW drive</button><span class="calres" id="wowName">not chosen</span></div>
+          <div class="row"><label>Mode</label>
+            <div class="seg" id="wowMode"><button data-v="normal">Normal</button><button data-v="liveskratch">LiveSkratch</button></div>
+          </div>
+          <div class="calres" id="wowState"></div>
+          <p class="note"><b>LiveSkratch</b> sets all your own beats and samples aside on the WOW (in its <code>LiveSkratch/</code> folder), loads the control tone and pilot beat, and sets the fader to cut the pilot beat. <b>Normal</b> puts everything back as it was, with the fader cutting the samples only so the beat always plays. Afterwards, eject the WOW and restart it: it only reads its files at start-up.</p>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Calibrate</h2>
+        <div class="row"><button id="calBtn" class="primary">Calibrate (motor on, hands off)</button></div>
+        <div class="calres" id="calRes">not calibrated — using nominal 1×</div>
+        <div class="row"><label>Flip direction</label><button id="flipBtn">off</button></div>
+        <div class="row"><button id="recBtn">Record 10 s diagnostic</button><span class="calres" id="recRes"></span></div>
+        <p class="note">Saves 10 s of the raw control input, live input, output and fader as a WAV for debugging. Scratch, cut and let it ride while it records.</p>
+      </div>
+      <div class="card">
+        <h2>Tone files</h2>
+        <p class="note" style="margin-top:0">The WOW setup above installs these for you. To load them by hand: the control tone goes in the WOW's <b>samples</b> folder, the pilot in <b>beats</b>. The stereo timecode is for an SC-1000 / SC-500.</p>
+        <div class="row">
+          <select id="toneLen"><option value="10" selected>10 s</option><option value="29">29 s</option></select>
+          <button id="toneBtn">Control tone</button>
+          <button id="pilotBtn">Pilot</button>
+          <button id="tcBtn">Stereo timecode</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= FEEL ================= -->
+  <section class="tab" id="tab-feel">
+    <div class="col">
+      <div class="card">
+        <h2>Feel</h2>
+        <div class="row"><label>Smoothing</label><input type="range" id="smooth" class="grow" min="0.3" max="12" step="0.1" value="2"><output id="smoothOut">2.0 ms</output></div>
+        <p class="note">Lower is tighter and grittier; higher is silkier but laggier.</p>
+        <div class="row"><label>Live: snap back after</label><input type="range" id="snapDelay" class="grow" min="40" max="1500" step="10" value="180"><output id="snapDelayOut">180 ms</output></div>
+        <div class="row"><label>1× lock</label><button id="lockBtn" class="on">on</button></div>
+        <p class="note">Lock treats ±3% of normal speed as exactly 1×, so the motor's wobble doesn't drift the needle.</p>
+      </div>
+      <div class="card">
+        <h2>Tape</h2>
+        <div class="row"><label>Memory</label><div class="seg" id="tapeSec"><button data-v="45">45 s</button><button data-v="120">2 min</button><button data-v="300">5 min</button></div></div>
+        <div class="row"><label>Loop length</label><input type="range" id="loopSec" class="grow" min="0.5" max="45" step="0.5" value="4"><output id="loopSecOut">4.0 s</output></div>
+        <div class="row"><label>Loop ends</label><div class="seg" id="loopEnds"><button data-v="wrap">Wrap round</button><button data-v="stop">Stop (run-out)</button></div></div>
+        <p class="note">LiveSkratch records what comes in so you can scratch it. Memory is how far back you can go; changing it starts a fresh tape. Loop holds the last stretch (up to the whole tape) still, like a record.</p>
+      </div>
+      <div class="card">
+        <h2>On-screen fader</h2>
+        <div class="row"><label>Style</label><div class="seg" id="faderStyle"><button data-v="pad">Tap pad</button><button data-v="slider">Slider</button></div></div>
+        <div class="row" id="padModeRow"><label>Touching</label><div class="seg" id="padMode"><button data-v="cuts">Cuts</button><button data-v="opens">Opens</button></div></div>
+        <div id="sliderOpts">
+          <div class="row"><label>Cut-in</label><input type="range" id="vfCut" class="grow" min="0.01" max="0.6" step="0.01" value="0.05"><output id="vfCutOut">5%</output></div>
+          <div class="row"><label>Curve</label><input type="range" id="vfWidth" class="grow" min="0.005" max="0.4" step="0.005" value="0.02"><output id="vfWidthOut">sharp</output></div>
+          <div class="row"><label>Hamster</label><button id="hamBtn">off</button></div>
+        </div>
+      </div>
+    </div>
+    <div class="col">
+      <div class="card">
+        <h2>WOW fader</h2>
+        <div class="row"><label>Fader</label>
+          <div class="seg" id="faderMode"><button data-v="both">WOW + screen</button><button data-v="wow">WOW</button><button data-v="virtual">Screen</button><button data-v="open">Open</button></div>
+        </div>
+        <div class="row"><label>Read it by</label>
+          <div class="seg" id="wowRead"><button data-v="pilot">Pilot tone</button><button data-v="level">Tone level</button></div>
+        </div>
+        <p class="note" id="wowReadNote"></p>
+        <div class="row"><label>Cut point</label><input type="range" id="faderLo" class="grow" min="0.01" max="0.5" step="0.01" value="0.08"><output id="faderLoOut">8%</output></div>
+        <div class="row"><label>Fully open</label><input type="range" id="faderHi" class="grow" min="0.1" max="1" step="0.01" value="0.45"><output id="faderHiOut">45%</output></div>
+        <div class="row"><label>Picture offset</label><input type="range" id="vOffset" class="grow" min="-250" max="250" step="5" value="0"><output id="vOffsetOut">0 ms</output></div>
+        <p class="note">If the picture runs ahead of or behind the sound, nudge it here. Positive shows each frame later.</p>
+        <div class="row"><label>Tone gate</label><input type="range" id="gate" class="grow" min="-80" max="-30" step="1" value="-56"><output id="gateOut">-56 dB</output></div>
+        <p class="note">Below the gate the platter counts as stopped. Raise it if a stopped record slowly drifts.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script type="text/plain" id="dsp-src">/*__DSP__*/</script>
+<script>
+(() => {
+'use strict';
+/*__STABS__*/
+const $ = (id) => document.getElementById(id);
+const AM_CYCLES = 60, AM_LN = Math.log(0.35), AM_RISE = 0.8; // mirror of dsp.js
+function toneLogAmp(theta) { let u = theta / (2 * Math.PI * AM_CYCLES); u -= Math.floor(u);
+  return u < AM_RISE ? AM_LN * (1 - u / AM_RISE) : AM_LN * (u - AM_RISE) / (1 - AM_RISE); }
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('skreen.' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem('skreen.' + k, JSON.stringify(v)); } catch (e) {} },
+};
+
+const S = {
+  ctrlDev: store.get('ctrlDev', 'sim'), ctrlCh: store.get('ctrlCh', 'L'),
+  liveDev: store.get('liveDev', 'test'), liveCh: store.get('liveCh', 'S'),
+  outDev: store.get('outDev', ''), outPair: store.get('outPair', 0),
+  smooth: store.get('smooth', 2), mode: store.get('mode', 'snap'), snapDelay: store.get('snapDelay', 180),
+  lock: store.get('lock', true), faderMode: store.get('faderMode2', 'both'), wowRead: store.get('wowRead', 'level'), pilotHz: store.get('pilotHz', 18000), pilotRef: store.get('pilotRef', 0.3), vfCut: store.get('vfCut', 0.05), vfWidth: store.get('vfWidth', 0.02), hamster: store.get('hamster', false), vfX: 0,
+  faderLo: store.get('faderLo', 0.08), faderHi: store.get('faderHi', 0.45), gate: store.get('gate', -56),
+  flip: store.get('flip', false), calib: store.get('calib', 1), refLevel: store.get('refLevel', 0.3),
+  calInfo: store.get('calInfo', null), outGain: store.get('outGain', 1), loopSec: store.get('loopSec', 4),
+  tapeSec: String(store.get('tapeSec', '45')), loopEnds: store.get('loopEnds', 'wrap'), tapeZoom: store.get('tapeZoom', 'zoom'),
+  control: store.get('control', 'wow'), tcType: store.get('tcType', '1000'), carrierHz: store.get('carrierHz', 1000), balance: store.get('balance', 1),
+  faderStyle: store.get('faderStyle', 'pad'), padMode: store.get('padMode', 'cuts'),
+  tab: store.get('tab', 'scratch'), vOffset: store.get('vOffset', 0),
+};
+{ // input channels by number (0-based), like the iPhone app; migrate the old L / R / L+R choices
+  const oc = store.get('ctrlCh', 'L'), ol = store.get('liveCh', 'S');
+  S.ctrlA = store.get('ctrlA', oc === 'R' ? 1 : 0); S.ctrlB = store.get('ctrlB', 1);
+  S.liveL = store.get('liveL', ol === 'R' ? 1 : 0); S.liveR = store.get('liveR', ol === 'L' ? 0 : 1);
+}
+if (!store.get('tcSerato', false)) {   // timecode now follows Serato's phase: a direction saved before that no longer applies
+  if (S.control === 'timecode') { S.flip = false; S.calInfo = null; store.set('flip', false); store.set('calInfo', null); }
+  store.set('tcSerato', true);
+}
+const save = (k) => store.set(k, S[k]);
+
+let ctx, node, ctrlBus, liveMerger, master, outNodes = [];
+const streams = new Map();      // deviceId -> MediaStream
+let ctrlSrcNodes = [], liveSrcNodes = [];
+let testBuffer = null, fileBuffer = null;
+let st = { v: 0, lag: 0, pos: 0, gain: 0, locked: false, frozen: false, active: false, dir: 1, env: 0, ctrlPk: 0, livePk: 0, outPk: 0, loopLen: 0 };
+let F0 = 1500;
+let preCal = null;   // calibration values from before a calibration, restored if it fails
+
+// ---------- audio graph ----------
+async function start() {
+  ctx = new AudioContext({ latencyHint: 0 });
+  const src = $('dsp-src').textContent;
+  // data: URL works from file:// as well as http(s); blob: is the fallback
+  try {
+    await ctx.audioWorklet.addModule('data:text/javascript;base64,' + btoa(unescape(encodeURIComponent(src))));
+  } catch (e) {
+    await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([src], { type: 'application/javascript' })));
+  }
+  node = new AudioWorkletNode(ctx, 'flutter', {
+    numberOfInputs: 2, numberOfOutputs: 1, outputChannelCount: [2],
+    channelCount: 2, channelCountMode: 'explicit', channelInterpretation: 'speakers',
+  });
+  ctrlBus = new ChannelMergerNode(ctx, { numberOfInputs: 2 });   // ch 0 = WOW tone / timecode L, ch 1 = timecode R
+  liveMerger = new ChannelMergerNode(ctx, { numberOfInputs: 2 });
+  master = new GainNode(ctx, { gain: 1 });
+  ctrlBus.connect(node, 0, 0);
+  liveMerger.connect(node, 0, 1);
+  node.connect(master);
+  rebuildOut();
+  node.port.onmessage = (e) => onMsg(e.data);
+  sendAllParams();
+
+  // ask once so device labels show up
+  try { const s = await navigator.mediaDevices.getUserMedia({ audio: rawConstraints() }); s.getTracks().forEach(t => t.stop()); }
+  catch (err) { $('routeErr').textContent = 'Microphone permission denied — only test mode will work.'; }
+  await refreshDevices();
+  navigator.mediaDevices.addEventListener('devicechange', refreshDevices);
+  testBuffer = await renderTestLoop(ctx.sampleRate);
+  await applyRouting();
+  if (S.outDev) setOutput(S.outDev);
+  showLatency();
+  requestAnimationFrame(draw);
+}
+
+function rawConstraints(deviceId) {
+  const a = { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: { ideal: 32 }, latency: 0 };   // as many channels as the device and browser will give
+  if (deviceId) a.deviceId = { exact: deviceId };
+  return a;
+}
+
+async function getStream(id) {
+  if (streams.has(id)) return streams.get(id);
+  const s = await navigator.mediaDevices.getUserMedia({ audio: rawConstraints(id) });
+  if (document.hidden) { s.getTracks().forEach(t => t.stop()); throw new Error('paused while the page is hidden'); }
+  streams.set(id, s);
+  return s;
+}
+
+// Never listen in the background: when the page is hidden (another tab, minimised, phone locked),
+// stop every input so the browser's mic indicator goes off, and pause the audio. Pick it all back up on return.
+function releaseAllStreams() {
+  disconnectAll(ctrlSrcNodes); disconnectAll(liveSrcNodes);
+  ctrlSrcNodes = []; liveSrcNodes = [];
+  for (const s of streams.values()) s.getTracks().forEach(t => t.stop());
+  streams.clear();
+  if (camStream) { camStream.getTracks().forEach(t => t.stop()); camStream = null; }   // the camera too
+  vFile.pause();
+  // A shared tab is kept: it isn't a microphone, and Chrome can only share again after a click.
+}
+document.addEventListener('visibilitychange', async () => {
+  if (!ctx) return;
+  if (document.hidden) { releaseAllStreams(); try { await ctx.suspend(); } catch (e) {} }
+  else { try { await ctx.resume(); } catch (e) {} if (!document.hidden) await applyRouting(); }
+});
+
+function releaseUnusedStreams() {
+  for (const [id, s] of streams) {
+    if (id !== S.ctrlDev && id !== S.liveDev) { s.getTracks().forEach(t => t.stop()); streams.delete(id); }
+  }
+}
+
+// src (n channels) → splitter → the chosen channel numbers → inputs of `to`. map = [[srcChannel, toInput], …]
+function route(src, n, to, map) {
+  const up = new GainNode(ctx, { channelCount: n, channelCountMode: 'explicit', channelInterpretation: 'discrete' });
+  const sp = new ChannelSplitterNode(ctx, { numberOfOutputs: n });
+  src.connect(up).connect(sp);
+  const nodes = [up, sp];
+  for (const [c, t] of map) { const g = new GainNode(ctx); sp.connect(g, Math.min(c, n - 1)); g.connect(to, 0, t); nodes.push(g); }
+  return nodes;
+}
+function streamChannels(s) {
+  const t = s.getAudioTracks()[0], st = t && t.getSettings ? t.getSettings() : {};
+  return Math.max(1, st.channelCount || 2);
+}
+const chans = { ctrl: 2, live: 2 };
+
+function disconnectAll(list) { for (const n of list) { try { n.disconnect(); } catch (e) {} try { n.stop && n.stop(); } catch (e) {} } }
+// camera: its picture and its microphone, released whenever the page is hidden
+async function getCam() {
+  if (camStream && camStream.active) return camStream;
+  camStream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 } }, audio: rawConstraints() });
+  if (document.hidden) { camStream.getTracks().forEach(t => t.stop()); camStream = null; throw new Error('paused while the page is hidden'); }
+  return camStream;
+}
+
+async function applyRouting() {
+  $('routeErr').textContent = '';
+  disconnectAll(ctrlSrcNodes); disconnectAll(liveSrcNodes);
+  ctrlSrcNodes = []; liveSrcNodes = [];
+  const sim = S.ctrlDev === 'sim';
+  node.port.postMessage({ type: 'params', sim });
+  $('simCard').style.display = sim ? '' : 'none';
+  try {
+    if (!sim) {
+      const s = await getStream(S.ctrlDev), n = streamChannels(s);
+      chans.ctrl = n;
+      const src = new MediaStreamAudioSourceNode(ctx, { mediaStream: s });
+      ctrlSrcNodes = [src, ...route(src, n, ctrlBus, S.control === 'timecode' ? [[S.ctrlA, 0], [S.ctrlB, 1]] : [[S.ctrlA, 0]])];
+    }
+  } catch (err) { $('routeErr').textContent = 'Control input: ' + err.message; }
+  try {
+    $('liveFileRow').style.display = S.liveDev === 'file' ? '' : 'none';
+    let src = null, n = 2;
+    vLive.srcObject = null; if (S.liveDev !== 'vfile') vFile.pause();
+    if (S.liveDev === 'test' || S.liveDev === 'file') {
+      const buf = S.liveDev === 'test' ? testBuffer : fileBuffer;
+      if (buf) { src = new AudioBufferSourceNode(ctx, { buffer: buf, loop: true }); src.start(); n = buf.numberOfChannels; demoStart = ctx.currentTime; }
+    } else if (S.liveDev === 'tab' || S.liveDev === 'cam') {
+      const s = S.liveDev === 'tab' ? tabStream : await getCam();
+      if (s) {
+        vLive.srcObject = s; vLive.play().catch(() => {});
+        if (s.getAudioTracks().length) { n = streamChannels(s); src = new MediaStreamAudioSourceNode(ctx, { mediaStream: s }); }
+      }
+    } else if (S.liveDev === 'vfile') {
+      if (vFile.src) {
+        if (!vFileNode) vFileNode = new MediaElementAudioSourceNode(ctx, { mediaElement: vFile });
+        src = vFileNode; n = 2; vFile.play().catch(() => {});
+      }
+    } else if (S.liveDev) {
+      const s = await getStream(S.liveDev); n = streamChannels(s);
+      src = new MediaStreamAudioSourceNode(ctx, { mediaStream: s });
+    }
+    chans.live = n;
+    if (src) liveSrcNodes = [src, ...route(src, n, liveMerger, S.liveDev === 'vfile' || S.liveDev === 'tab' || S.liveDev === 'cam' ? [[0, 0], [Math.min(1, n - 1), 1]] : [[S.liveL, 0], [S.liveR, 1]])];
+    vtStartSource();
+  } catch (err) { $('routeErr').textContent = 'Live input: ' + err.message; }
+  releaseUnusedStreams();
+  chanUI();
+}
+
+// channel pickers: one entry per channel the browser gives us from that device
+function chanUI() {
+  const fillN = (sel, n, val) => {
+    sel.innerHTML = '';
+    for (let c = 0; c < n; c++) { const o = document.createElement('option'); o.value = c; o.textContent = 'In ' + (c + 1); sel.appendChild(o); }
+    sel.value = Math.min(val, n - 1);
+  };
+  const sim = S.ctrlDev === 'sim', tc = S.control === 'timecode', fileish = S.liveDev === 'test' || S.liveDev === 'file';
+  fillN($('ctrlA'), chans.ctrl, S.ctrlA); fillN($('ctrlB'), chans.ctrl, S.ctrlB);
+  fillN($('liveL'), chans.live, S.liveL); fillN($('liveR'), chans.live, S.liveR);
+  document.querySelector('.ctrlChRow').style.display = sim ? 'none' : '';
+  $('ctrlBWrap').style.display = tc ? '' : 'none';
+  $('ctrlALbl').textContent = tc ? 'Timecode L' : 'WOW on';
+  $('mCtrlLbl').textContent = tc ? 'timecode' : 'WOW in';
+  $('liveChRow').style.display = fileish ? 'none' : '';
+  const few = (n) => n <= 2 ? ' If your interface has more inputs, this browser may only be passing the first two: use Chrome or Firefox, send the sources to inputs 1–2, or use the iPhone app.' : '';
+  $('ctrlNote').textContent = sim ? 'Drag the platter on the Scratch tab. No deck needed.'
+    : `${chans.ctrl} channel${chans.ctrl > 1 ? 's' : ''} from this device.` + (tc ? ' Pick the timecode deck’s left and right.' : ' The WOW is mono: pick the one input it’s on.') + few(chans.ctrl);
+  $('liveNote').textContent = fileish ? (S.liveDev === 'test' ? 'A built-in 120 bpm loop with vocoded “ahhh” and “fresh” stabs, so you can practise without other gear.' : 'Any audio file, played on a loop.')
+    : `${chans.live} channel${chans.live > 1 ? 's' : ''} from this device. For a mono source, pick the same input for L and R.` + few(chans.live);
+}
+for (const [id, key] of [['ctrlA', 'ctrlA'], ['ctrlB', 'ctrlB'], ['liveL', 'liveL'], ['liveR', 'liveR']]) {
+  $(id).addEventListener('change', (e) => { S[key] = parseInt(e.target.value, 10); save(key); if (node) applyRouting(); });
+}
+
+async function refreshDevices() {
+  const devs = await navigator.mediaDevices.enumerateDevices();
+  const ins = devs.filter(d => d.kind === 'audioinput' && d.deviceId !== 'default' && d.deviceId !== 'communications');
+  const outs = devs.filter(d => d.kind === 'audiooutput' && d.deviceId !== 'communications');
+  const fill = (sel, opts, val) => {
+    sel.innerHTML = '';
+    for (const [v, t] of opts) { const o = document.createElement('option'); o.value = v; o.textContent = t; sel.appendChild(o); }
+    if (opts.some(o => o[0] === val)) sel.value = val;
+  };
+  const inOpts = ins.map((d, i) => [d.deviceId, d.label || ('Input ' + (i + 1))]);
+  fill($('ctrlDev'), [['sim', '◎ Virtual platter (test)'], ...inOpts], S.ctrlDev);
+  fill($('liveDev'), [['test', '▶ Built-in demo video'], ['tab', '⧉ Shared browser tab'], ['vfile', '🎞 Video file'], ['cam', '◉ Camera'], ['file', '📂 Audio file (no picture)…'], ...inOpts.map(([v, t]) => [v, t + ' (sound only)'])], S.liveDev);
+  if ('setSinkId' in AudioContext.prototype) {
+    fill($('outDev'), outs.map((d, i) => [d.deviceId === 'default' ? '' : d.deviceId, d.label || ('Output ' + (i + 1))]), S.outDev);
+  } else $('outRow').style.display = 'none';
+  S.ctrlDev = $('ctrlDev').value; S.liveDev = $('liveDev').value;
+}
+
+async function setOutput(id) {
+  try { await ctx.setSinkId(id); showLatency(); } catch (err) { $('routeErr').textContent = 'Output: ' + err.message; }
+  rebuildOut();
+}
+
+// master (stereo) → chosen channel pair of the output device
+function rebuildOut() {
+  for (const n of outNodes) { try { n.disconnect(); } catch (e) {} }
+  try { master.disconnect(); } catch (e) {}
+  const max = Math.max(2, ctx.destination.maxChannelCount || 2);
+  const pairs = Math.max(1, Math.floor(max / 2));
+  if (S.outPair >= pairs) S.outPair = 0;
+  const sel = $('outCh'); sel.innerHTML = '';
+  for (let p = 0; p < pairs; p++) { const o = document.createElement('option'); o.value = p; o.textContent = `${2 * p + 1}–${2 * p + 2}`; sel.appendChild(o); }
+  sel.value = S.outPair;
+  $('outChNote').textContent = `${max} channels available`;
+  try {
+    ctx.destination.channelCount = max;
+    ctx.destination.channelCountMode = 'explicit';
+    ctx.destination.channelInterpretation = 'discrete';
+  } catch (e) {}
+  const sp = new ChannelSplitterNode(ctx, { numberOfOutputs: 2 });
+  const mg = new ChannelMergerNode(ctx, { numberOfInputs: max });
+  master.connect(sp);
+  sp.connect(mg, 0, 2 * S.outPair); sp.connect(mg, 1, 2 * S.outPair + 1);
+  mg.connect(ctx.destination);
+  outNodes = [sp, mg];
+}
+
+function showLatency() {
+  const ms = ((ctx.baseLatency || 0) + (ctx.outputLatency || 0)) * 1000;
+  $('latency').textContent = `${ctx.sampleRate / 1000} kHz · output ≈ ${ms.toFixed(1)} ms`;
+}
+
+function sendAllParams() {
+  node.port.postMessage({
+    type: 'params', smoothMs: S.smooth, mode: S.mode, snapDelay: S.snapDelay, lock: S.lock,
+    faderMode: S.faderMode, wowRead: S.wowRead, pilotHz: S.pilotHz, pilotRef: S.pilotRef, vfX: S.vfX, vfCut: S.vfCut, vfWidth: S.vfWidth, hamster: S.hamster, faderLo: S.faderLo, faderHi: S.faderHi, gate: Math.pow(10, S.gate / 20),
+    flip: S.flip, calib: S.calib, refLevel: S.refLevel, toneRef: S.calInfo ? S.refLevel : 0, outGain: S.outGain, ...tapeParams(),
+    control: S.control, carrierHz: S.carrierHz, balance: S.balance, padStyle: S.faderStyle === 'pad', padOpen: padResting(),
+  });
+}
+const padResting = () => S.padMode === 'cuts';   // open at rest if touching cuts
+const param = (o) => node && node.port.postMessage(Object.assign({ type: 'params' }, o));
+
+// ---------- messages ----------
+// The tape overview: the loudness of every 256 samples on the whole tape (a ring, newest at envHead - 1).
+let env = new Float32Array(Math.ceil(45 * 48000 / 256) + 2), envHead = 0, tapeId = 0;
+function onMsg(m) {
+  if (m.type === 'state') {
+    st = m;
+    if (m.w !== undefined) clock = { w: m.w, play: m.play, rate: m.rate, t: performance.now(), frozen: m.frozen };
+    const need = Math.ceil((m.tapeLen || 0) / 256) + 2;
+    if (m.tapeId !== tapeId || (m.tapeLen && need !== env.length)) { tapeId = m.tapeId; env = new Float32Array(need); envHead = 0; vtReset(); vtConfig(); }   // a fresh tape (and a fresh picture tape)
+    if (m.bins) for (let i = 0; i < m.bins.length; i++) { env[envHead] = m.bins[i]; envHead = (envHead + 1) % env.length; }
+  } else if (m.type === 'recorded') {
+    const ch = 4, n = m.buf.length / ch, bytes = 44 + m.buf.length * 4;
+    const buf = new ArrayBuffer(bytes), dv = new DataView(buf);
+    const w = (o, s) => { for (let i = 0; i < s.length; i++) dv.setUint8(o + i, s.charCodeAt(i)); };
+    w(0, 'RIFF'); dv.setUint32(4, bytes - 8, true); w(8, 'WAVE'); w(12, 'fmt ');
+    dv.setUint32(16, 16, true); dv.setUint16(20, 3, true); dv.setUint16(22, ch, true); dv.setUint32(24, m.sr, true);
+    dv.setUint32(28, m.sr * ch * 4, true); dv.setUint16(32, ch * 4, true); dv.setUint16(34, 32, true); w(36, 'data'); dv.setUint32(40, m.buf.length * 4, true);
+    new Float32Array(buf, 44).set(m.buf);
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
+    a.download = 'liveskratch-diagnostic.wav'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    $('recRes').textContent = 'saved liveskratch-diagnostic.wav'; $('recBtn').disabled = false;
+  } else if (m.type === 'calibrated') {
+    const el = $('calRes');
+    // a failed calibration puts the last good one back, so you're never left uncalibrated and ungated
+    const fail = (msg) => { el.textContent = msg; el.className = 'calres bad'; if (preCal) Object.assign(S, preCal); sendAllParams(); };
+    if (m.activeFrac < 0.9 || m.speed <= 0) { fail('No steady control tone — check routing, balance knob, and that the tone is playing.'); return; }
+    if (m.spread > 0.12) { fail(unsteadyMsg(m.spread, m.env)); return; }
+    if (S.control === 'timecode') {
+      if (m.speed < 0.3 || m.speed > 4) { fail('That does not look like 1–2 kHz timecode — check both timecode channels and that it is playing.'); return; }
+      S.carrierHz *= m.speed; S.balance = Math.min(4, Math.max(0.25, m.balance)); save('carrierHz'); save('balance');
+    } else S.calib = m.speed;
+    S.refLevel = m.env;
+    if (S.wowRead === 'pilot' && S.control !== 'timecode') {   // only a WOW carries the pilot
+      if (m.pilot.hz < 12000 || m.pilot.hz > 23000 || m.pilot.amp < 0.003) {
+        fail('Control tone OK, but no pilot tone found above 12 kHz — is the pilot WAV playing on the beat deck and the fader open?'); return;
+      }
+      S.pilotHz = m.pilot.hz; S.pilotRef = m.pilot.amp; save('pilotHz'); save('pilotRef');
+    }
+    if (m.stat < 0) { S.flip = !S.flip; }
+    S.calInfo = { speed: m.speed, level: m.env, when: Date.now() };
+    ['calib', 'refLevel', 'flip', 'calInfo'].forEach(save);
+    syncButtons(); sendAllParams(); showCal();
+    if (m.env < 0.05) { el.textContent += ` · quiet: turn ${S.control === 'timecode' ? 'the deck' : 'the WOW'} up for steadier tracking`; el.className = 'calres'; }
+  }
+}
+// Too quiet a control signal is the usual cause of an unsteady reading: hiss and bleed swamp the tone.
+const quietDb = (env) => 20 * Math.log10(Math.max(1e-6, env));
+function unsteadyMsg(spread, env) {
+  const src = S.control === 'timecode' ? 'the deck' : 'the WOW';
+  return env < 0.05
+    ? `Speed unsteady (±${(spread * 50).toFixed(0)}%) and the control signal is quiet (${quietDb(env).toFixed(0)} dBFS): turn ${src}’s volume and the channel gain up until its meter reads strongly, then calibrate again.`
+    : `Speed unsteady (±${(spread * 50).toFixed(0)}%): hands off the platter and try again. If it keeps happening, turn ${src}’s volume up and make sure nothing else is mixed into its input.`;
+}
+function showCal() {
+  const el = $('calRes'), c = S.calInfo;
+  if (!c) { el.textContent = 'not calibrated — using nominal 1×'; el.className = 'calres'; return; }
+  const db = 20 * Math.log10(Math.max(1e-6, c.level));
+  el.textContent = (S.control === 'timecode' ? `timecode carrier ${S.carrierHz.toFixed(1)} Hz` : `1× = ${c.speed.toFixed(4)} of nominal`) + ` · level ${db.toFixed(1)} dBFS${S.flip ? ' · flipped' : ''}${S.wowRead === 'pilot' && S.control !== 'timecode' ? ` · pilot ${(S.pilotHz / 1000).toFixed(2)} kHz` : ''}`;
+  el.className = 'calres good';
+}
+
+// ---------- drawing ----------
+const pc = $('platter'), pctx = pc.getContext('2d');
+const RPM = 100 / 3, SPS = 48000;
+let dispAngle = 0;
+function drawPlatter() {
+  const W = pc.width, R = W / 2, lw = W / 200;
+  const sr = ctx ? ctx.sampleRate : SPS;
+  // rotation follows the *decoded* record position (or the hand in sim mode)
+  const ang = (st.pos / sr) * (RPM / 60) * 2 * Math.PI;
+  dispAngle = ang;
+  const C = { W: '#e9e6ff', R: '#ff3b5c', B: '#6b8cff', G: '#00e39a', A: '#ffb547', D: '#3a3842', M: '#7b7890' };
+  const ring = (r, col, w = lw, dash) => { pctx.setLineDash(dash || []); pctx.strokeStyle = col; pctx.lineWidth = w; pctx.beginPath(); pctx.arc(0, 0, r, 0, Math.PI * 2); pctx.stroke(); };
+  pctx.clearRect(0, 0, W, W);
+  pctx.save(); pctx.translate(R, R); pctx.lineCap = 'round';
+  ring(R - lw * 2, C.W);                                     // platter edge
+  pctx.rotate(ang);
+  // strobe ticks: one ring of short marks, green and solid when locked at 1×
+  for (let i = 0; i < 60; i++) {
+    const a = i / 60 * Math.PI * 2, r1 = R - lw * 7, r2 = R - lw * (i % 5 ? 11 : 14);
+    pctx.strokeStyle = st.locked ? C.G : C.M; pctx.lineWidth = lw;
+    pctx.beginPath(); pctx.moveTo(Math.cos(a) * r1, Math.sin(a) * r1); pctx.lineTo(Math.cos(a) * r2, Math.sin(a) * r2); pctx.stroke();
+  }
+  const vr = R * 0.84;
+  ring(vr, C.W);                                             // record edge
+  for (let k = 0; k < 5; k++) ring(vr * (0.88 - k * 0.1), C.D, lw, k % 2 ? [lw * 2, lw * 4] : []);   // grooves
+  // the one filled object: the label
+  pctx.fillStyle = C.B; pctx.beginPath(); pctx.arc(0, 0, R * 0.3, 0, Math.PI * 2); pctx.fill();
+  ring(R * 0.22, '#000', lw);
+  pctx.fillStyle = '#000'; pctx.textAlign = 'center';
+  pctx.font = `600 ${W * 0.04}px "Saira Condensed", "Arial Narrow", sans-serif`;
+  pctx.fillText('LIVESKRATCH', 0, -W * 0.02);
+  pctx.font = `600 ${W * 0.032}px "Saira Condensed", "Arial Narrow", sans-serif`;
+  pctx.fillText('33⅓', 0, W * 0.05);
+  // cue line
+  pctx.strokeStyle = C.R; pctx.lineWidth = lw * 2;
+  pctx.beginPath(); pctx.moveTo(0, -R * 0.36); pctx.lineTo(0, -vr + lw * 3); pctx.stroke();
+  pctx.fillStyle = '#000'; pctx.beginPath(); pctx.arc(0, 0, W * 0.012, 0, Math.PI * 2); pctx.fill();
+  ring(W * 0.012, C.W, lw);
+  pctx.restore(); pctx.setLineDash([]);
+}
+const sm = $('speedMeter'), smx = sm.getContext('2d');
+function drawSpeedMeter() {
+  const W = sm.width, H = sm.height, max = 3;
+  smx.clearRect(0, 0, W, H);
+  const x = (v) => W / 2 + (Math.max(-max, Math.min(max, v)) / max) * (W / 2 - 4);
+  smx.fillStyle = '#3a3842'; for (let k = -max; k <= max; k++) smx.fillRect(x(k) - 1, 0, 2, H);
+  smx.fillStyle = '#6b8cff'; smx.fillRect(x(1) - 1.5, 0, 3, H);
+  const v = st.rate || 0;
+  smx.fillStyle = v >= 0 ? '#00e39a' : '#ff3b5c';
+  smx.fillRect(Math.min(x(0), x(v)), H * 0.38, Math.abs(x(v) - x(0)), H * 0.24);
+  smx.fillStyle = '#7b7890'; smx.font = '600 22px "Saira Condensed", "Arial Narrow", sans-serif'; smx.textAlign = 'center';
+  smx.fillText('-3', x(-3) + 14, H - 6); smx.fillText('0', x(0) + 12, H - 6); smx.fillText('1×', x(1) + 16, H - 6); smx.fillText('3', x(3) - 12, H - 6);
+}
+
+const sc = $('strip'), scx = sc.getContext('2d');
+// The strip shows the whole tape, or a 10 s window that glides after the needle (tap the strip to switch).
+const ZOOM_SEC = 10;
+let viewR = 0, viewSpan = 0;
+function drawStrip() {
+  const W = sc.width, H = sc.height, sr = ctx ? ctx.sampleRate : SPS;
+  scx.clearRect(0, 0, W, H);
+  const tape = (st.tapeLen || 45 * sr) / sr, zoom = S.tapeZoom === 'zoom', span = zoom ? Math.min(ZOOM_SEC, tape) : tape;
+  const lagS = (st.lag || 0) / sr;
+  const target = zoom ? Math.max(0, Math.min(tape - span, lagS - 0.3 * span)) : 0;
+  viewR = (Math.abs(target - viewR) > span || span !== viewSpan) ? target : viewR + (target - viewR) * 0.2;
+  viewSpan = span;
+  const xOf = (lag) => W * (1 - (lag - viewR) / span);
+  // the stretch Loop is holding
+  if (st.frozen) {
+    const x0 = Math.max(2, xOf(st.loopLen / sr)), x1 = Math.min(W - 2, xOf(0));
+    if (x1 > x0) { scx.strokeStyle = '#ffb547'; scx.lineWidth = 3; scx.setLineDash([4, 8]); scx.strokeRect(x0, 3, x1 - x0, H - 6); scx.setLineDash([]); }
+  }
+  scx.strokeStyle = '#3a3842'; scx.lineWidth = 1.5; scx.beginPath(); scx.moveTo(0, H / 2); scx.lineTo(W, H / 2); scx.stroke();
+  // envelope: the loudest 256-sample bin under each point, oldest on the left
+  const P = 800, binSec = 256 / sr, n = env.length, pts = new Float32Array(P);
+  for (let i = 0; i < P; i++) {
+    const a = viewR + span * (P - 1 - i) / P, b = a + span / P;
+    const k0 = Math.floor(a / binSec), k1 = Math.min(n - 2, Math.max(k0 + 1, Math.floor(b / binSec)));
+    let m = 0; for (let k = k0; k < k1; k++) { const v = env[((envHead - 1 - k) % n + n) % n]; if (v > m) m = v; }
+    pts[i] = m;
+  }
+  scx.strokeStyle = st.frozen ? '#ffb547' : '#e9e6ff'; scx.lineWidth = 2; scx.lineJoin = 'round';
+  for (const sgn of [-1, 1]) {
+    scx.beginPath();
+    for (let i = 0; i < P; i++) { const x = i / (P - 1) * W, y = H / 2 + sgn * Math.min(1, Math.sqrt(pts[i])) * (H / 2 - 6); i ? scx.lineTo(x, y) : scx.moveTo(x, y); }
+    scx.stroke();
+  }
+  // seconds ticks, measured back from now
+  const tick = span <= 15 ? 1 : span <= 60 ? 5 : span <= 150 ? 10 : 30;
+  scx.fillStyle = '#3a3842';
+  for (let t = Math.ceil(viewR / tick) * tick; t < viewR + span; t += tick) scx.fillRect(xOf(t), 0, t % (tick * 6) ? 1 : 2, t % (tick * 6) ? 10 : 18);
+  // needle
+  const nx = Math.min(W - 2, Math.max(2, xOf(lagS)));
+  scx.fillStyle = '#ff3b5c'; scx.fillRect(nx - 1.5, 0, 3, H);
+  scx.fillStyle = '#7b7890'; scx.font = '600 28px "Saira Condensed", sans-serif';
+  scx.fillText(zoom ? 'ZOOM · TAP FOR WHOLE TAPE' : 'WHOLE TAPE · TAP TO ZOOM', 12, H - 10);
+}
+$('strip').addEventListener('click', () => { S.tapeZoom = S.tapeZoom === 'zoom' ? 'whole' : 'zoom'; save('tapeZoom'); });
+
+// The WOW is in pilot mode if an 18 kHz pilot is present: switch the fader reading automatically,
+// otherwise the unfiltered pilot scrambles the speed reading.
+let pilotSeen = 0;
+function autoPilot() {
+  if (S.ctrlDev === 'sim' || S.wowRead === 'pilot') { pilotSeen = 0; return; }
+  if (st.active && st.pilotAmp > 0.004 && st.pilotAmp > 0.15 * st.env) pilotSeen++; else pilotSeen = 0;
+  if (pilotSeen > 20) {
+    S.wowRead = 'pilot'; store.set('wowRead', 'pilot'); param({ wowRead: 'pilot' });
+    document.querySelectorAll('#wowRead button').forEach(b => b.classList.toggle('on', b.dataset.v === 'pilot'));
+    wowReadNote();
+    $('calRes').textContent = 'Pilot tone detected: switched the fader reading to "Pilot tone". Calibrate again.';
+    $('calRes').className = 'calres';
+    pilotSeen = 0;
+  }
+}
+function setBar(el, pk) { const db = 20 * Math.log10(Math.max(1e-5, pk)); const w = Math.max(0, Math.min(100, (db + 60) / 60 * 100));
+  el.style.width = w + '%'; el.style.backgroundSize = (w > 0 ? 10000 / w : 100) + '% 100%'; }
+
+function draw() {
+  drawScreen();
+  drawPlatter(); drawSpeedMeter(); drawStrip(); autoPilot();
+  const sr = ctx ? ctx.sampleRate : SPS;
+  const sp = Math.abs(st.rate || 0) < 0.005 ? 0 : st.rate;
+  $('roSpeed').innerHTML = `${sp.toFixed(2)}<small>×</small>`;
+  $('lagKey').textContent = st.frozen ? 'LOOP POSITION' : 'BEHIND LIVE';
+  const lagMs = Math.max(0, st.lag / sr * 1000 - 2.5);
+  $('roLag').innerHTML = lagMs < 1 ? `0<small>ms</small>` : lagMs < 1000 ? `${lagMs.toFixed(0)}<small>ms</small>` : lagMs < 60000 ? `${(lagMs / 1000).toFixed(2)}<small>s</small>` : `${Math.floor(lagMs / 60000)}:${String(Math.floor(lagMs / 1000) % 60).padStart(2, '0')}<small>min</small>`;
+  $('roDir').textContent = !st.active ? '·' : (st.dir > 0 ? '→' : '←');
+  $('roFader').innerHTML = `${Math.round((st.gain || 0) * 100)}<small>%</small>`;
+  $('chSig').classList.toggle('lit', !!st.active);
+  $('chLock').classList.toggle('lit', !!st.locked);
+  $('chLive').classList.toggle('lit', !st.frozen && lagMs < 1);
+  $('chFrz').classList.toggle('lit', !!st.frozen);
+  playModeUI();
+  document.querySelectorAll('.mCtrl').forEach(e => setBar(e, st.ctrlPk)); document.querySelectorAll('.mLive').forEach(e => setBar(e, st.livePk)); document.querySelectorAll('.mOut').forEach(e => setBar(e, st.outPk));
+  requestAnimationFrame(draw);
+}
+
+// ---------- virtual platter interaction ----------
+let drag = null;
+function pointerAngle(e) { const r = pc.getBoundingClientRect(); return Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2)); }
+pc.addEventListener('pointerdown', (e) => {
+  if (S.ctrlDev !== 'sim' || !node) return;
+  pc.setPointerCapture(e.pointerId); pc.classList.add('dragging');
+  drag = { a: pointerAngle(e), t: performance.now(), v: 0 };
+  node.port.postMessage({ type: 'simHand', down: true, v: 0 });
+});
+pc.addEventListener('pointermove', (e) => {
+  if (!drag) return;
+  const a = pointerAngle(e), t = performance.now();
+  let da = a - drag.a; if (da > Math.PI) da -= 2 * Math.PI; if (da < -Math.PI) da += 2 * Math.PI;
+  const dt = Math.max(1, t - drag.t) / 1000;
+  const v = (da / dt) / ((RPM / 60) * 2 * Math.PI);
+  drag.v = drag.v * 0.4 + v * 0.6; drag.a = a; drag.t = t;
+  node.port.postMessage({ type: 'simHand', down: true, v: Math.max(-12, Math.min(12, drag.v)) });
+});
+// pointer stops moving but still held → platter held still
+setInterval(() => { if (drag && performance.now() - drag.t > 40) { drag.v *= 0.3; node.port.postMessage({ type: 'simHand', down: true, v: drag.v }); } }, 30);
+const endDrag = () => { if (!drag) return; drag = null; pc.classList.remove('dragging'); node.port.postMessage({ type: 'simHand', down: false, v: 0 }); };
+pc.addEventListener('pointerup', endDrag); pc.addEventListener('pointercancel', endDrag);
+
+// ---------- controls ----------
+function seg(id, key, onChange) {
+  const el = $(id);
+  const sync = () => el.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === S[key]));
+  el.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; S[key] = b.dataset.v; save(key); sync(); onChange && onChange(); });
+  sync();
+}
+function slider(id, key, fmt, onChange) {
+  const el = $(id), out = $(id + 'Out');
+  el.value = S[key]; if (out) out.textContent = fmt(S[key]);
+  el.addEventListener('input', () => { S[key] = parseFloat(el.value); save(key); if (out) out.textContent = fmt(S[key]); onChange && onChange(S[key]); });
+}
+function syncButtons() {
+  $('flipBtn').textContent = S.flip ? 'on' : 'off'; $('flipBtn').classList.toggle('on', S.flip);
+  $('lockBtn').textContent = S.lock ? 'on' : 'off'; $('lockBtn').classList.toggle('on', S.lock);
+  $('hamBtn').textContent = S.hamster ? 'on' : 'off'; $('hamBtn').classList.toggle('on', S.hamster);
+}
+
+function controlUI() {
+  $('tcRow').style.display = S.control === 'timecode' ? '' : 'none';
+  chanUI();
+}
+seg('control', 'control', () => {   // a different signal: the old calibration no longer applies
+  S.calInfo = null; S.flip = false; S.calib = 1; S.balance = 1; ['calInfo', 'flip', 'calib', 'balance'].forEach(save);
+  controlUI(); syncButtons(); showCal(); wowReadNote(); if (node) { sendAllParams(); applyRouting(); }
+});
+seg('tcType', 'tcType', () => { S.carrierHz = parseFloat(S.tcType); S.calInfo = null; save('carrierHz'); save('calInfo'); showCal(); param({ carrierHz: S.carrierHz }); });
+controlUI();
+// tap pad, like a PT01's cut switch
+let padDown = false;
+function padUI() {
+  const pad = S.faderStyle === 'pad', cuts = S.padMode === 'cuts', on = cuts ? !padDown : padDown;
+  $('pad').style.display = pad ? '' : 'none'; $('padModeRow').style.display = pad ? '' : 'none'; $('sliderOpts').style.display = pad ? 'none' : '';
+  $('xf').style.display = pad ? 'none' : '';
+  $('pad').classList.toggle('off', !on); $('pad').classList.toggle('down', padDown);
+  $('padLbl').textContent = cuts ? (padDown ? 'CUT' : 'Tap to cut') : (padDown ? 'OPEN' : 'Hold to open');
+  $('padSub').textContent = on ? 'SOUND ON' : 'SOUND OFF';
+  if (pad) $('xfState').textContent = on ? 'open' : 'cut';
+  $('xfNote').innerHTML = pad ? 'Tap the pad in rhythm to chop the sound, like a PT01 cut switch. Hold <kbd>C</kbd> to cut.'
+    : 'Drag the fader, or hold <kbd>C</kbd> to cut. The green zone is where the scratch is audible; set its size, curve and hamster on the <b>Feel</b> tab.';
+}
+function setPad(down) { padDown = down; param({ padOpen: S.padMode === 'cuts' ? !down : down }); padUI(); }
+$('pad').addEventListener('pointerdown', (e) => { $('pad').setPointerCapture(e.pointerId); setPad(true); });
+$('pad').addEventListener('pointerup', () => setPad(false));
+$('pad').addEventListener('pointercancel', () => setPad(false));
+seg('faderStyle', 'faderStyle', () => { param({ padStyle: S.faderStyle === 'pad', padOpen: padResting() }); padUI(); if (S.faderStyle === 'slider') drawXf(); });
+seg('padMode', 'padMode', () => { param({ padOpen: padResting() }); padUI(); });
+padUI();
+// ---------- play mode: Live (snap back to now) · Record (a normal record: the needle stays put) · Loop (hold the tape still) ----------
+const tapeN = () => parseFloat(S.tapeSec);
+function tapeParams() {
+  const whole = S.loopSec >= tapeN() - 0.01;
+  return { tapeSec: tapeN(), loopSec: Math.min(S.loopSec, tapeN()), loopWhole: whole, loopStop: S.loopEnds === 'stop' };
+}
+let lastPlay = '';
+function playModeUI() {
+  const m = st.frozen ? 'loop' : S.mode === 'stay' ? 'record' : 'live';
+  if (m === lastPlay) return; lastPlay = m;
+  $('playMode').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === m));
+  $('playNote').textContent = m === 'live' ? 'Live: after a scratch the needle jumps back to now once the platter is back at normal speed.'
+    : m === 'record' ? 'Record: like a normal record. The needle stays wherever you leave it, anywhere on the tape, and plays from there.'
+    : 'Loop: the tape stops recording and holds still, so you can scratch over it again and again.';
+}
+function setPlayMode(m) {
+  if (!node) return;
+  if (m === 'loop') { if (!st.frozen) node.port.postMessage({ type: 'freeze', on: true }); return; }
+  S.mode = m === 'record' ? 'stay' : 'snap'; save('mode'); param({ mode: S.mode });
+  if (st.frozen) node.port.postMessage({ type: 'freeze', on: false });
+  lastPlay = ''; st.frozen = false; playModeUI();
+}
+$('playMode').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setPlayMode(b.dataset.v); });
+function loopSliderUI() {
+  const el = $('loopSec'); el.max = tapeN(); if (S.loopSec > tapeN()) { S.loopSec = tapeN(); save('loopSec'); }
+  el.value = S.loopSec; $('loopSecOut').textContent = fmtLoop(S.loopSec);
+  $('tapeLbl').textContent = (tapeN() < 60 ? tapeN() + ' s' : tapeN() / 60 + ' min') + ' of live input';
+}
+const fmtLoop = (v) => v >= tapeN() - 0.01 ? 'whole tape' : v < 60 ? v.toFixed(1) + ' s' : `${Math.floor(v / 60)}:${String(Math.round(v % 60)).padStart(2, '0')}`;
+seg('tapeSec', 'tapeSec', () => { loopSliderUI(); param(tapeParams()); });
+seg('loopEnds', 'loopEnds', () => param(tapeParams()));
+const wowReadNote = () => { $('wowReadNote').innerHTML = S.control === 'timecode'
+  ? '<b>Timecode mode:</b> a timecode deck has no WOW fader, so only the on-screen fader cuts the sound. These settings apply to the WOW tone.'
+  : S.wowRead === 'pilot'
+  ? 'WOW <code>wow_settings.txt</code>: <b>fader_left = beat</b>, <b>fader_right = beat</b>. Pilot WAV in the <b>beats</b> folder, control tone in <b>samples</b>, mix knob centered. The platter stays tracked through every cut.'
+  : 'Fader cuts the control tone itself. Simple, but LiveSkratch can’t see the platter while the fader is closed.'; };
+seg('wowRead', 'wowRead', () => { param({ wowRead: S.wowRead }); wowReadNote(); });
+wowReadNote();
+seg('faderMode', 'faderMode', () => { store.set('faderMode2', S.faderMode); param({ faderMode: S.faderMode }); });
+slider('vfCut', 'vfCut', v => Math.round(v * 100) + '%', v => { param({ vfCut: v }); drawXf(); });
+slider('vfWidth', 'vfWidth', v => v < 0.03 ? 'sharp' : v < 0.15 ? 'medium' : 'smooth', v => { param({ vfWidth: v }); drawXf(); });
+$('hamBtn').addEventListener('click', () => { S.hamster = !S.hamster; save('hamster'); syncButtons(); param({ hamster: S.hamster }); drawXf(); });
+
+// ---------- virtual crossfader ----------
+const xf = $('xf');
+function vfGainUI(x) { const u = S.hamster ? 1 - x : x; const t = Math.max(0, Math.min(1, (u - S.vfCut) / Math.max(0.005, S.vfWidth))); return 1 - t * t * (3 - 2 * t); }
+function drawXf() {
+  $('xfKnob').style.left = (S.vfX * 100) + '%';
+  const z = $('xfZone'), w = Math.min(1, S.vfCut + S.vfWidth / 2) * 100;
+  z.style.width = w + '%'; z.style.left = S.hamster ? (100 - w) + '%' : '0';
+  $('xfLblA').textContent = S.hamster ? '◂ CUT' : 'SCRATCH ◂';
+  $('xfLblB').textContent = S.hamster ? '▸ SCRATCH' : '▸ CUT';
+  const g = vfGainUI(S.vfX);
+  xf.classList.toggle('cut', g < 0.5);
+  $('xfState').textContent = g > 0.99 ? 'open' : g < 0.01 ? 'cut' : Math.round(g * 100) + '%';
+}
+let xfDrag = false;
+const xfSet = (e) => { const r = xf.getBoundingClientRect(); S.vfX = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)); param({ vfX: S.vfX }); drawXf(); };
+xf.addEventListener('pointerdown', (e) => { xfDrag = true; xf.setPointerCapture(e.pointerId); xfSet(e); });
+xf.addEventListener('pointermove', (e) => { if (xfDrag) xfSet(e); });
+xf.addEventListener('pointerup', () => { xfDrag = false; });
+xf.addEventListener('pointercancel', () => { xfDrag = false; });
+drawXf();
+slider('smooth', 'smooth', v => v.toFixed(1) + ' ms', v => param({ smoothMs: v }));
+slider('snapDelay', 'snapDelay', v => v + ' ms', v => param({ snapDelay: v }));
+slider('faderLo', 'faderLo', v => Math.round(v * 100) + '%', v => param({ faderLo: v }));
+slider('faderHi', 'faderHi', v => Math.round(v * 100) + '%', v => param({ faderHi: v }));
+slider('gate', 'gate', v => v + ' dB', v => param({ gate: Math.pow(10, v / 20) }));
+slider('outGain', 'outGain', v => Math.round(v * 100) + '%', v => param({ outGain: v }));
+slider('loopSec', 'loopSec', v => fmtLoop(v), () => param(tapeParams()));
+loopSliderUI();
+$('ctrlDev').addEventListener('change', (e) => { S.ctrlDev = e.target.value; save('ctrlDev'); applyRouting(); });
+$('liveDev').addEventListener('change', (e) => { S.liveDev = e.target.value; save('liveDev'); applyRouting(); });
+$('outDev').addEventListener('change', (e) => { S.outDev = e.target.value; save('outDev'); setOutput(S.outDev); });
+$('outCh').addEventListener('change', (e) => { S.outPair = parseInt(e.target.value, 10); save('outPair'); rebuildOut(); });
+$('liveFile').addEventListener('change', async (e) => {
+  const f = e.target.files[0]; if (!f) return;
+  try { fileBuffer = await ctx.decodeAudioData(await f.arrayBuffer()); applyRouting(); }
+  catch (err) { $('routeErr').textContent = 'Could not decode that file.'; }
+});
+$('flipBtn').addEventListener('click', () => { S.flip = !S.flip; save('flip'); syncButtons(); param({ flip: S.flip }); showCal(); });
+$('lockBtn').addEventListener('click', () => { S.lock = !S.lock; save('lock'); syncButtons(); param({ lock: S.lock }); });
+$('calBtn').addEventListener('click', () => {
+  if (!node) return;
+  $('calRes').textContent = 'listening for 1.5 s… hands off'; $('calRes').className = 'calres';
+  // measure against nominal: reset calibration first
+  node.port.postMessage({ type: 'params', calib: 1, flip: false, toneRef: 0, carrierHz: S.carrierHz });
+  preCal = { calib: S.calib, refLevel: S.refLevel, flip: S.flip, carrierHz: S.carrierHz, balance: S.balance }; S.flip = false;
+  setTimeout(() => node.port.postMessage({ type: 'calibrate' }), 150);
+});
+$('recBtn').addEventListener('click', () => {
+  if (!node) return; $('recBtn').disabled = true; $('recRes').textContent = 'recording 10 s…';
+  node.port.postMessage({ type: 'record', sec: 10 });
+});
+$('jumpBtn').addEventListener('click', () => node && node.port.postMessage({ type: 'jump' }));
+function toggleFreeze() { setPlayMode(st.frozen ? (S.mode === 'stay' ? 'record' : 'live') : 'loop'); }
+$('simMotor').addEventListener('click', (e) => {
+  const on = !e.target.classList.contains('on'); e.target.classList.toggle('on', on); e.target.textContent = on ? 'Motor on' : 'Motor off';
+  node && node.port.postMessage({ type: 'simMotor', on });
+});
+$('simFader').addEventListener('input', (e) => node && node.port.postMessage({ type: 'simFader', v: parseFloat(e.target.value) }));
+
+window.addEventListener('keydown', (e) => {
+  if (!node || e.repeat || e.target.tagName === 'SELECT' || e.target.tagName === 'INPUT') return;
+  if (e.code === 'Space') { e.preventDefault(); node.port.postMessage({ type: 'jump' }); }
+  else if (e.code === 'KeyF') toggleFreeze();
+  else if (e.code === 'Digit1') setPlayMode('live');
+  else if (e.code === 'Digit2') setPlayMode('record');
+  else if (e.code === 'Digit3') setPlayMode('loop');
+  else if (e.code === 'KeyC') node.port.postMessage({ type: 'softCut', on: true });
+});
+window.addEventListener('keyup', (e) => { if (node && e.code === 'KeyC') node.port.postMessage({ type: 'softCut', on: false }); });
+
+// ---------- control tone WAV ----------
+function wavBytes(sr, ch, n, sampleAt) {
+  const bytes = 44 + n * 2 * ch; const buf = new ArrayBuffer(bytes); const dv = new DataView(buf);
+  const w = (o, s) => { for (let i = 0; i < s.length; i++) dv.setUint8(o + i, s.charCodeAt(i)); };
+  w(0, 'RIFF'); dv.setUint32(4, bytes - 8, true); w(8, 'WAVE'); w(12, 'fmt ');
+  dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, ch, true); dv.setUint32(24, sr, true);
+  dv.setUint32(28, sr * 2 * ch, true); dv.setUint16(32, 2 * ch, true); dv.setUint16(34, 16, true); w(36, 'data'); dv.setUint32(40, n * 2 * ch, true);
+  const out = new Int16Array(buf, 44);
+  for (let i = 0; i < n; i++) { const v = sampleAt(i, 0); for (let c = 0; c < ch; c++) out[i * ch + c] = c && sampleAt.length > 1 ? sampleAt(i, c) : v; }
+  return buf;
+}
+function wavDownload(name, sr, ch, n, sampleAt) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([wavBytes(sr, ch, n, sampleAt)], { type: 'audio/wav' })); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+const controlSample = (i) => { const th = 2 * Math.PI * 1500 * i / 44100; return Math.round(Math.exp(toneLogAmp(th)) * Math.sin(th) * 0.89 * 32767); };
+const pilotSample = (i) => Math.round(Math.sin(2 * Math.PI * 20 * (i % 49) / 49) * 0.7 * 32767);   // 49 samples = exactly 20 cycles of 18 kHz
+// Formats match the WOW's own stock files: samples mono 44.1 kHz, beats stereo 44.1 kHz, 16-bit.
+$('toneBtn').addEventListener('click', () => {
+  // Pure 1500 Hz carrier with a lopsided-triangle loudness envelope (rise 32 ms / fall 8 ms of file).
+  // 10 s = 250 whole envelope periods → seamless loop. Same formula as toneSample() in dsp.js.
+  const secs = parseInt($('toneLen').value, 10), sr = 44100;
+  wavDownload('00-liveskratch-control.wav', sr, 1, sr * secs, controlSample);
+});
+$('tcBtn').addEventListener('click', () => {
+  const sr = 44100;   // 10 s = 10 000 whole 1 kHz cycles: loops seamlessly. Serato phase: left = sin, right = cos (right leads).
+  wavDownload('00-liveskratch-timecode.wav', sr, 2, sr * 10, (i, c) => Math.round((c ? Math.cos : Math.sin)(2 * Math.PI * 1000 * i / sr) * 0.7 * 32767));
+});
+$('pilotBtn').addEventListener('click', () => {
+  const sr = 44100;
+  wavDownload('00-liveskratch-pilot.wav', sr, 2, sr * 10, pilotSample);
+});
+
+// ---------- built-in test loop: 8 s at 120 bpm, kick / snare / hats / bass, and vocoded "ahhh" and "fresh" stabs ----------
+// Same as the iPhone app's TestLoop.synthetic: drums and bass synthesised here; the voice stabs come from src/stabs.js (tools/voice).
+async function renderTestLoop(sr) {
+  const frames = Math.floor(8 * sr), L = new Float32Array(frames), R = new Float32Array(frames), beat = sr / 2;   // 4 bars at 120 bpm
+  let seed = 99;
+  const noise = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 2147483648 - 1; };
+  const add = (i, l, r) => { if (i >= 0 && i < frames) { L[i] += l; R[i] += r; } };
+  const notes = [55, 55, 65.4, 49, 55, 55, 73.4, 65.4];
+  for (let b = 0; b < 16; b++) {
+    const s0 = Math.floor(b * beat);
+    if (b % 2 === 0 || b % 8 === 7) { let ph = 0;                                   // kick
+      for (let k = 0; k < Math.floor(0.35 * sr); k++) { const t = k / sr; ph += 2 * Math.PI * (48 + 110 * Math.exp(-t * 30)) / sr;
+        const v = 0.6 * Math.sin(ph) * Math.exp(-t * 7); add(s0 + k, v, v); } }
+    if (b % 2 === 1) for (let k = 0; k < Math.floor(0.25 * sr); k++) { const t = k / sr;   // snare
+      const v = (0.35 * noise() + 0.25 * Math.sin(2 * Math.PI * 190 * t)) * Math.exp(-t * 18); add(s0 + k, v * 0.9, v); }
+    for (let h = 0; h < 2; h++) { const hs = s0 + Math.floor(h * beat / 2);    // hats
+      for (let k = 0; k < Math.floor(0.05 * sr); k++) { const t = k / sr, v = 0.12 * noise() * Math.exp(-t * 90);
+        add(hs + k, v * (h === 0 ? 1 : 0.6), v * (h === 0 ? 0.6 : 1)); } }
+    let ph = 0;                                                                // bass
+    for (let k = 0; k < Math.floor(beat * 0.9); k++) { const t = k / sr; ph += 2 * Math.PI * notes[b % 8] / sr;
+      const v = 0.22 * Math.tanh(2.5 * Math.sin(ph)) * Math.exp(-t * 2.5); add(s0 + k, v, v); }
+  }
+  // vocoded "ahhh" and "fresh" (tools/voice/make_stabs.py): an original voice take on a low sawtooth carrier
+  const pcm = new Int16Array(Uint8Array.from(atob(STABS.data), c => c.charCodeAt(0)).buffer), step = STABS.sr / sr;
+  const stab = (s0, [o, n], gain) => {
+    for (let k = 0; k < Math.floor((n - 1) / step); k++) {   // reads pcm[o + i + 1], so stop one sample short
+      const p = k * step, i = Math.floor(p), f = p - i, v = gain * (pcm[o + i] * (1 - f) + pcm[o + i + 1] * f) / 32768;
+      add(s0 + k, v, v);
+    }
+  };
+  const pickup = Math.floor(0.06 * sr);   // "fresh" starts just before the beat so its vowel lands on it
+  // one stab per bar, so the long tails ring out: KAAAHHH · FRESHHH · KAAAHHH · FRESHHH
+  stab(0, STABS.parts.ahhh, 0.6); stab(Math.floor(8 * beat), STABS.parts.ahhh, 0.6);
+  stab(Math.floor(4 * beat) - pickup, STABS.parts.fresh1, 0.55); stab(Math.floor(12 * beat) - pickup, STABS.parts.fresh2, 0.55);
+  let pk = 0; for (let i = 0; i < frames; i++) pk = Math.max(pk, Math.abs(L[i]), Math.abs(R[i]));
+  if (pk > 0.9) { const g = 0.9 / pk; for (let i = 0; i < frames; i++) { L[i] *= g; R[i] *= g; } }
+  const buf = new AudioBuffer({ numberOfChannels: 2, length: frames, sampleRate: sr });
+  buf.copyToChannel(L, 0); buf.copyToChannel(R, 1);
+  return buf;
+}
+
+// ---------- tabs ----------
+function showTab() {
+  for (const t of ['scratch', 'setup', 'feel']) $('tab-' + t).classList.toggle('on', S.tab === t);
+  if (S.tab === 'scratch' && S.faderStyle === 'slider') drawXf();
+}
+seg('tab', 'tab', showTab);
+showTab();
+
+// ---------- help (?) and the first-time walkthrough: same text as the iPhone app, adapted for a browser ----------
+const HELP = {
+  scratch: ['The Scratch tab', [
+    ['Watching', [
+      ['▶', 'Screen', 'Shows the frame under the needle. LIVE in green is the present; red counts how far behind it you are; LOOP is a held tape. The red tick along the bottom is where the needle sits in the picture you can reach. With the mouse as your controller, drag across the picture to scratch.'],
+      ['⧉', 'Sources', 'Demo is built in. Tab shares a browser tab’s picture and sound (Chrome; keep Share tab audio on): its sound stays off your speakers, so you hear only the scratch, and the share stays on when you switch tabs. File plays a video on a loop. Camera uses its picture and microphone, and is switched off whenever Skreen is hidden.'],
+      ['⏱', 'One tape', 'Each frame is stamped with where the sound was on the tape when it arrived, so picture and sound can’t drift apart. Frames are kept as small pictures: about 50 MB for 45 s. If picture and sound look out of step, use Picture offset on the Feel tab.'],
+      ['◎', 'Platter', 'Turns with your deck’s platter. With Virtual platter chosen on the Setup tab, drag it with the mouse to scratch.'],
+      ['×', 'Speed, direction, behind live', 'Speed is in multiples of normal (1× = motor speed). Behind live is how far the needle sits behind the audio coming in right now.'],
+      ['∿', 'Tape strip', 'What you can reach on the tape, now on the right. Tap it to switch between a 10-second zoom that follows the needle and the whole tape. The red line is the needle; in Loop, the dashed box is the stretch you’re scratching.'],
+      ['●', 'Status lights', 'Signal: the control signal is coming in. 1× lock: the platter is at normal speed, so playback locks to live. Live: you’re hearing right now. Frozen: you’re scratching a held loop.'],
+    ]],
+    ['Playing', [
+      ['▮', 'Fader pad', 'An on-screen cut switch, like a PT01’s: press it to chop the sound in rhythm with your scratches. It works together with the WOW’s own fader: sound plays only when both are open. On the Feel tab you can make pressing open the sound instead, or switch to a slider.'],
+      ['◉', 'Live', 'Live: after a scratch the needle jumps back to now once the platter is back at normal speed. For cutting up whatever is playing right now.'],
+      ['●', 'Record', 'Record: like a normal record. The needle stays wherever you leave it and plays on from there, anywhere on the tape (45 s to 5 min back, set in Feel).'],
+      ['↻', 'Loop', 'Loop: the tape stops recording and holds still, so you can scratch the same stretch again and again, up to the whole tape. Tap Live or Record to carry on.'],
+      ['⇥', 'Now', 'Jumps the needle to right now, in any mode.'],
+      ['⌨', 'Keys', '1 Live, 2 Record, 3 or F Loop. Space: now. Hold C: cut. ?: this help.'],
+    ]],
+  ]],
+  setup: ['Setup', [
+    ['Signals', [
+      ['◉', 'Control signal', 'WOW tone: the LiveSkratch tone played by a WOW (its output is mono, so pick the one input it’s on). Stereo timecode: Serato or Traktor control vinyl or CDs, or the LiveSkratch timecode file played by an SC-1000 / SC-500. Timecode needs two inputs and tracks even more tightly.'],
+      ['🔊', 'WOW volume up', 'Turn the WOW’s own volume most of the way up, then set the mixer channel’s gain so the WOW in meter reads strongly (about halfway or more) without clipping. Too quiet, and LiveSkratch hears hiss and bleed from your other sources over the tone: playback wobbles, scratches spin out, and calibration says Speed unsteady.'],
+      ['♫', 'What you scratch', 'The built-in “ahhh / fresh” loop or any audio file, so you can practise without other gear, or a live input from your interface: pick its left and right inputs (the same input twice for a mono source).'],
+      ['◎', 'Virtual platter', 'Choose it as the control to scratch by dragging the on-screen platter. No deck needed.'],
+      ['▸', 'Output', 'Pick an output your interface doesn’t mix with its own direct monitoring, or turn direct monitoring off, so you hear only the scratch and not the raw tone.'],
+      ['⚠', 'Browser', 'Use Chrome or Firefox. Other browsers may pass only 2 channels in and out, so an interface’s other inputs and outputs (a TX-6’s 12, say) won’t show up. Switching the WOW from here needs Chrome or Edge.'],
+      ['⏸', 'Off screen', 'LiveSkratch never listens in the background. Switch tabs, minimise the window or lock your phone and it stops every input and pauses; come back and it picks up again. What’s on the tape stays.'],
+    ]],
+    ['WOW setup', [
+      ['⏏', 'Choose the WOW drive (once)', 'Plug the WOW into your computer with USB so it shows up as a drive. Press Choose the WOW drive, pick the WOW, and allow Chrome to edit it. Needs Chrome or Edge.'],
+      ['⇄', 'Normal ↔ LiveSkratch', 'LiveSkratch mode puts your own beats and samples aside on the WOW, loads the control tone and pilot beat, and sets the fader to cut the pilot. Normal puts everything back, with the fader cutting only the samples so the beat always plays.'],
+      ['↻', 'Then eject and restart', 'When the switch says Done, eject the WOW and turn it off and on: it only reads its files when it starts.'],
+      ['⚠', 'Hear a drum beat?', 'In LiveSkratch mode the WOW should play no beat you can hear (the pilot is a faint 18 kHz tone). A drum beat means your own beats are still on it, and the app will read them as wild platter movement. WOW setup lists anything left over: press Put them aside now, then restart the WOW.'],
+    ]],
+    ['Gear', [
+      ['⚙', 'What your mixer or interface needs', 'Four things. It works without a driver (USB class compliant). It sends each input over USB as its own channel, not just its stereo mix. It has enough inputs: 2 or 3 for a WOW (the tone plus your source), 4 for timecode (left and right plus a stereo source). And it plays LiveSkratch’s output back out, ideally with a way to keep the raw control signal out of your speakers.'],
+      ['★', 'The ideal: Teenage Engineering TX-6', 'Pocket-sized, battery powered, and it ticks every box. In its 12 out / 2 in USB mode it sends each of its channels to LiveSkratch separately and takes the scratch back into its main mix.'],
+      ['①', 'TX-6 setup', '1. System menu → usb: choose 12 out / 2 in, and set main out source to ext, so the main out plays only what comes back from LiveSkratch. 2. WOW (or timecode deck) into channel 1, the source you’ll scratch into another channel. Listen on Main out, not Cue. 3. WOW volume most of the way up and the channel gain set so the WOW in meter reads strongly. On the control channel: fader up and left alone, EQ flat, compressor and filter off, no FX sends (the TX-6 sends to USB after the fader). 4. Here: WOW on input 1 (timecode: L on input 1, R on input 2), Live L and R on that channel’s pair (channel 6 is inputs 11 and 12), output 1–2. 5. Calibrate. Menu names can differ between TX-6 firmware versions.'],
+      ['≡', 'Mixers like it', 'Any mixer with a multitrack USB mode works the same way. Switch USB to multitrack, so every channel goes out separately. Send the USB return to the main outs. Keep the raw control signal out of what you hear: if the mixer sends to USB before the fader, just pull the control channel’s fader down; if after the fader (like the TX-6), use a main mode that plays only the USB return, or turn direct monitoring off. Keep EQ, compression and effects off the control channel, then pick the channels here.'],
+      ['•', 'Examples that meet the requirements', 'Not endorsements, and not all tested with LiveSkratch: check the maker’s iOS support before you buy. Mixers with multitrack USB: Behringer Flow 8; Zoom LiveTrak L6 (some iPad users report only its master inputs showing up). Recorders and interfaces: Zoom H6essential (6 inputs), MOTU M4 (4 inputs). DJ mixers with class-compliant USB audio, such as the Allen & Heath Xone:96. Battle mixers built for Serato, such as the Pioneer DJM-S5, are unconfirmed on iPhone.'],
+      ['⚠', 'Stereo-only mixers', 'Phone mixers that send only their stereo mix over USB (the Roland GO:MIXER PRO and PRO-X, for example) can’t keep the control signal apart from the music. Workaround with a WOW: pan the WOW hard left and a mono source hard right, then pick input 1 for the WOW and input 2 for both Live L and R.'],
+    ]],
+    ['Getting ready', [
+      ['⌖', 'Calibrate', 'Once per session: motor on, hands off, fader open, then Calibrate. It measures the deck’s exact speed and levels (and finds the pilot tone).'],
+      ['◍', 'Diagnostics', 'Records 10 seconds of what the app hears and plays as a WAV. Send it if something doesn’t sound right.'],
+    ]],
+  ]],
+  feel: ['Feel', [
+    ['Feel', [
+      ['∿', 'Smoothing', 'Lower is tighter and more immediate; higher is smoother but slightly laggy.'],
+      ['↩', 'Live: snap back after', 'In Live, how long the platter must be back at normal speed before the needle jumps to now.'],
+      ['⊙', '1× lock', 'When the platter runs at motor speed, play exactly in time with live audio so it never drifts.'],
+      ['▭', 'Memory', 'How far back you can scratch: 45 s, 2 min or 5 min of what came in. Changing it starts a fresh tape.'],
+      ['↻', 'Loop length, Loop ends', 'How much Loop holds, up to the whole tape, and whether the needle wraps round at the ends or stops like a record’s run-out groove.'],
+    ]],
+    ['On-screen fader', [
+      ['▮', 'Tap pad or slider', 'Tap pad: a cut switch you press in rhythm. Choose whether pressing it cuts or opens the sound.'],
+      ['═', 'Slider: Cut-in, Curve, Hamster', 'Cut-in is how far you move before sound starts; Curve is how quickly it reaches full volume; Hamster flips the direction.'],
+    ]],
+    ['WOW fader', [
+      ['◐', 'Fader', 'Which faders control the sound: the WOW’s own, the on-screen one, both, or neither. With timecode there is no WOW fader, so only the on-screen one cuts.'],
+      ['≈', 'Read it by', 'Pilot tone (recommended): the WOW’s fader cuts a high pilot beat, so the platter keeps being tracked through every cut. Tone level is for a WOW set up without the pilot.'],
+      ['╱', 'Cut point, Fully open', 'Where along the WOW fader’s travel the sound starts and reaches full volume.'],
+      ['▁', 'Tone gate', 'Below this level the platter counts as stopped. Raise it if a stopped record slowly drifts.'],
+    ]],
+  ]],
+};
+const esc = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+function openHelp() {
+  const [title, secs] = HELP[S.tab];
+  $('helpTitle').textContent = title;
+  $('helpBody').innerHTML = secs.map(([h, items]) => `<h4>${esc(h)}</h4>` + items.map(([ic, t, d]) =>
+    `<div class="hitem"><span class="ic">${ic}</span><div><b>${esc(t)}</b><p>${esc(d)}</p></div></div>`).join('')).join('');
+  $('help').hidden = false;
+}
+const closeHelp = () => { $('help').hidden = true; };
+$('helpBtn').addEventListener('click', openHelp);
+$('helpDone').addEventListener('click', closeHelp);
+$('help').addEventListener('click', (e) => { if (e.target === $('help')) closeHelp(); });
+$('helpWalk').addEventListener('click', () => { closeHelp(); openWalk(); });
+
+const WALK = [
+  ['◎', 'Scratch video like a record', [
+    'Skreen records the picture and the sound of a video onto one tape: a shared browser tab, a video file, a camera, or the built-in demo.',
+    'A controller moves the needle on that tape, and the picture and the sound move together: drag across the picture with the mouse, or use a WOW, a timecode turntable or an SC-1000.',
+    'Hardware works exactly as in LiveSkratch, which Skreen is built on: the steps below set it up.',
+    'No gear yet? Try the demo video and drag across the picture.']],
+  ['⏏', '1 · Put the WOW in LiveSkratch mode', [
+    'Plug the WOW into your computer with USB so it shows up as a drive.',
+    'Setup tab → WOW setup → Choose the WOW drive, pick the WOW, and let Chrome edit it.',
+    'Switch to LiveSkratch.',
+    'Eject the WOW and restart it. Switch back to Normal the same way whenever you like: your beats and samples come back exactly as they were.',
+    'Using timecode instead? Skip this step.']],
+  ['⇌', '2 · Plug in', [
+    'Connect your audio interface.',
+    'WOW output → one input. The audio you want to scratch → another input.',
+    'Setup tab: pick the control input and its channel, what you scratch (its L and R inputs), and an output.']],
+  ['⌖', '3 · Calibrate', [
+    'Start the motor and let it spin.',
+    'Hands off the platter, fader open.',
+    'Setup tab → Calibrate. It takes 1.5 seconds and measures your deck’s exact speed and levels.']],
+  ['✋', '4 · Scratch', [
+    'Scratch tab: move the record and the live audio moves with it.',
+    'The WOW’s fader and the on-screen pad both cut the sound: press the pad to chop.',
+    'Live snaps back to now after a scratch; Record plays like a normal record from wherever you leave the needle; Loop holds the tape still. Now jumps to the present.',
+    'Fine-tune the fader and feel on the Feel tab.',
+    'Press ? on any tab for help.']],
+];
+let walkPage = 0;
+function drawWalk() {
+  const [ic, title, steps] = WALK[walkPage];
+  $('walkBody').innerHTML = `<div class="big">${ic}</div><h3>${esc(title)}</h3><ul>${steps.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` +
+    (walkPage === 0 ? '<div class="row" style="margin-top:14px"><button id="walkTry">Try it now with the on-screen platter</button></div>' : '');
+  $('walkDots').innerHTML = WALK.map((_, i) => `<i class="${i === walkPage ? 'on' : ''}"></i>`).join('');
+  $('walkBack').style.visibility = walkPage ? 'visible' : 'hidden';
+  $('walkNext').textContent = walkPage < WALK.length - 1 ? 'Next' : 'Start scratching';
+  const tryBtn = $('walkTry');
+  if (tryBtn) tryBtn.addEventListener('click', async () => {
+    S.ctrlDev = 'sim'; S.liveDev = 'test'; save('ctrlDev'); save('liveDev'); S.tab = 'scratch'; save('tab');
+    document.querySelectorAll('#tab button').forEach(b => b.classList.toggle('on', b.dataset.v === 'scratch')); showTab();
+    closeWalk();
+    if (node) { $('ctrlDev').value = 'sim'; $('liveDev').value = 'test'; applyRouting(); } else $('startBtn').click();
+  });
+}
+function openWalk() { walkPage = 0; drawWalk(); $('walk').hidden = false; }
+function closeWalk() { $('walk').hidden = true; store.set('seenWalkthrough', true); }
+$('walkSkip').addEventListener('click', closeWalk);
+$('walkBack').addEventListener('click', () => { if (walkPage > 0) { walkPage--; drawWalk(); } });
+$('walkNext').addEventListener('click', () => { if (walkPage < WALK.length - 1) { walkPage++; drawWalk(); } else closeWalk(); });
+$('gateWalk').addEventListener('click', openWalk);
+// Skreen opens on its guided steps; the walkthrough is under How it works and Help.
+
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') { closeHelp(); if (!$('walk').hidden) closeWalk(); }
+  else if (e.key === '?' && e.target.tagName !== 'INPUT') { $('help').hidden ? openHelp() : closeHelp(); }
+});
+
+// ---------- WOW setup: switch a WOW between Normal and LiveSkratch from the browser ----------
+// Port of the iPhone app's WowDrive: the settings backup and your parked beats / samples live on the WOW itself,
+// in a LiveSkratch/ folder, so they travel with the device. Uses the File System Access API (Chrome, Edge).
+const WOW = {
+  control: '00-liveskratch-control.wav', pilot: '00-liveskratch-pilot.wav',
+  legacy: ['00-scratcher-control.wav', '00-scratcher-pilot.wav'],
+  marker: '.liveskratch-mode', legacyMarker: '.scratcher-mode', keep: 'LiveSkratch',
+  liveValues: [['fader_left', 'beat'], ['fader_right', 'beat'], ['delay_strength', '0'], ['reverb_strength', '0']],
+  normalValues: [['fader_left', 'sample'], ['fader_right', 'sample']],   // Normal: the fader cuts the samples, never the beat
+};
+let wowDir = null, wowSettings = null;
+const idb = (mode, fn) => new Promise((res, rej) => {
+  const rq = indexedDB.open('liveskratch', 1);
+  rq.onupgradeneeded = () => rq.result.createObjectStore('kv');
+  rq.onerror = () => rej(rq.error);
+  rq.onsuccess = () => { const tx = rq.result.transaction('kv', mode), r = fn(tx.objectStore('kv')); tx.oncomplete = () => res(r && r.result); tx.onerror = () => rej(tx.error); };
+});
+const exists = async (dir, name, kind) => { try { await (kind === 'dir' ? dir.getDirectoryHandle(name) : dir.getFileHandle(name)); return true; } catch (e) { return false; } };
+const readText = async (dir, name) => {
+  const buf = await (await (await dir.getFileHandle(name)).getFile()).arrayBuffer();
+  try { return new TextDecoder('utf-8', { fatal: true }).decode(buf); } catch (e) { return new TextDecoder('latin1').decode(buf); }
+};
+async function writeFile(dir, name, data) {
+  const w = await (await dir.getFileHandle(name, { create: true })).createWritable();
+  await w.write(data); await w.close();
+}
+async function copyFile(fromDir, name, toDir, toName = name) {
+  const f = await (await fromDir.getFileHandle(name)).getFile();
+  await writeFile(toDir, toName, await f.arrayBuffer());
+}
+async function moveFile(fromDir, name, toDir) { await copyFile(fromDir, name, toDir); await fromDir.removeEntry(name); }
+const tryRemove = async (dir, name) => { try { await dir.removeEntry(name); } catch (e) {} };
+const setKey = (text, key, value) => text.replace(new RegExp('^(' + key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*=\\s*)[^\\r\\n]*', 'm'), (_, p) => p + value);
+const getKey = (text, key) => { const m = text.match(new RegExp('^' + key + '\\s*=\\s*([^\\r\\n]*)', 'm')); return m ? m[1].trim() : '—'; };
+
+async function findSettings(dir) {
+  for (const name of ['wow_settings.txt', 'settings.txt', 'scsettings.txt']) {
+    try { const t = await readText(dir, name); if (/wowmachine/i.test(t) || /fader_left/.test(t)) return name; } catch (e) {}
+  }
+  return null;
+}
+async function wowMode() {
+  if (await exists(wowDir, WOW.marker)) return 'liveskratch';
+  if (await exists(wowDir, WOW.legacyMarker)) return 'liveskratch-mac';
+  return 'normal';
+}
+async function wowRefresh(msg) {
+  $('wowMode').querySelectorAll('button').forEach(b => { b.disabled = !wowDir; });
+  if (!wowDir) { $('wowName').textContent = 'not chosen'; $('wowState').textContent = msg || ''; return; }
+  try {
+    const mode = await wowMode(), t = await readText(wowDir, wowSettings), m = mode === 'normal' ? 'normal' : 'liveskratch';
+    $('wowMode').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === m));
+    $('wowName').textContent = wowDir.name; $('wowName').className = 'calres good';
+    $('wowState').innerHTML = (msg ? esc(msg) + '<br>' : '') + `Now: <b>${mode === 'normal' ? 'Normal' : 'LiveSkratch'}</b>` +
+      (mode === 'liveskratch-mac' ? ' (set by the Mac script)' : '') +
+      ` · fader_left = ${esc(getKey(t, 'fader_left'))}, fader_right = ${esc(getKey(t, 'fader_right'))}`;
+    const left = mode === 'normal' ? [] : await wowLeftovers();
+    $('wowState').innerHTML += mode === 'normal' ? '' : left.length
+      ? `<br><span class="calres bad">Other files are still on the WOW, so it plays them instead of the pilot: ${esc(left.slice(0, 4).join(', '))}${left.length > 4 ? '…' : ''}</span> <button id="wowFix">Put them aside now</button>`
+      : '<br><span class="calres good">Only the control tone and the pilot are on the WOW.</span>';
+    const fix = $('wowFix'); if (fix) fix.onclick = () => applyWow('liveskratch');
+  } catch (e) { $('wowState').textContent = 'Can’t read the WOW: ' + e.message; }
+}
+async function useWowDir(dir, ask) {
+  const perm = { mode: 'readwrite' };
+  if ((await dir.queryPermission(perm)) !== 'granted') {
+    if (!ask || (await dir.requestPermission(perm)) !== 'granted') { wowDir = null; wowRefresh(ask ? 'Chrome needs permission to edit the WOW.' : `Press Choose the WOW drive to reconnect ${dir.name}.`); return false; }
+  }
+  const name = await findSettings(dir);
+  if (!name) { wowDir = null; wowRefresh('That folder doesn’t look like a WOW (no wow_settings.txt with fader settings). Pick the top of the WOW drive.'); return false; }
+  if (!(await exists(dir, 'samples', 'dir')) || !(await exists(dir, 'beats', 'dir'))) { wowDir = null; wowRefresh('Found the WOW settings, but no samples and beats folders next to them.'); return false; }
+  wowDir = dir; wowSettings = name;
+  try { await idb('readwrite', st => st.put(dir, 'wowDir')); } catch (e) {}
+  wowRefresh(); return true;
+}
+// Everything in a folder except dot files and LiveSkratch's own tone files: files of any type, and subfolders.
+async function parkable(dir) {
+  const out = [];
+  for await (const [name, h] of dir.entries()) if (!name.startsWith('.') && !isOurs(name)) out.push([name, h.kind]);
+  return out;
+}
+// A name not yet used in `dir`: "drums.aif" → "drums 2.aif", so moving never overwrites one of your files.
+async function freeName(dir, name) {
+  const dot = name.lastIndexOf('.'), stem = dot > 0 ? name.slice(0, dot) : name, ext = dot > 0 ? name.slice(dot) : '';
+  let n = name, i = 2;
+  while (await exists(dir, n) || await exists(dir, n, 'dir')) n = `${stem} ${i++}${ext}`;
+  return n;
+}
+// Move a file or a whole folder into toDir (copy, then delete), keeping both if the name is taken.
+async function moveEntry(fromDir, name, kind, toDir) {
+  const to = await freeName(toDir, name);
+  if (kind === 'file') { await copyFile(fromDir, name, toDir, to); await fromDir.removeEntry(name); return; }
+  const src = await fromDir.getDirectoryHandle(name), dst = await toDir.getDirectoryHandle(to, { create: true });
+  const kids = []; for await (const [n, h] of src.entries()) kids.push([n, h.kind]);
+  for (const [n, k] of kids) await moveEntry(src, n, k, dst);
+  await fromDir.removeEntry(name, { recursive: true });
+}
+async function wowLeftovers() {
+  const out = [];
+  for (const sub of ['samples', 'beats']) for (const [n] of await parkable(await wowDir.getDirectoryHandle(sub))) out.push(sub + '/' + n);
+  return out;
+}
+async function cleanDotFiles() {
+  for (const d of [wowDir, await wowDir.getDirectoryHandle('samples'), await wowDir.getDirectoryHandle('beats')]) {
+    const names = []; for await (const [name] of d.entries()) if (name.startsWith('._')) names.push(name);
+    for (const n of names) await tryRemove(d, n);
+  }
+}
+const isOurs = (n) => n === WOW.control || n === WOW.pilot || WOW.legacy.includes(n);
+
+async function toLiveSkratch() {
+  const keep = await wowDir.getDirectoryHandle(WOW.keep, { create: true });
+  const samples = await wowDir.getDirectoryHandle('samples'), beats = await wowDir.getDirectoryHandle('beats');
+  if ((await wowMode()) === 'normal') await copyFile(wowDir, wowSettings, keep, 'settings-normal.txt');   // never overwrite a Normal backup with LiveSkratch values
+  for (const n of WOW.legacy) { await tryRemove(samples, n); await tryRemove(beats, n); }
+  // the WOW must hold only the tone and the pilot: put every other file and folder aside
+  let parked = 0;
+  const pk = await keep.getDirectoryHandle('parked', { create: true });
+  for (const [sub, dir] of [['samples', samples], ['beats', beats]]) {
+    const dst = await pk.getDirectoryHandle(sub, { create: true });
+    for (const [n, k] of await parkable(dir)) { await moveEntry(dir, n, k, dst); parked++; }
+  }
+  await writeFile(samples, WOW.control, wavBytes(44100, 1, 441000, controlSample));
+  await writeFile(beats, WOW.pilot, wavBytes(44100, 2, 441000, pilotSample));
+  let t = await readText(wowDir, wowSettings);
+  for (const [k, v] of WOW.liveValues) t = setKey(t, k, v);
+  await writeFile(wowDir, wowSettings, t);
+  await tryRemove(wowDir, WOW.legacyMarker);
+  await writeFile(wowDir, WOW.marker, new Date().toISOString());
+  await cleanDotFiles();
+  // read it back, so a half-done switch says so instead of looking fine
+  const problems = [], left = await wowLeftovers();
+  if (left.length) problems.push('still on the WOW: ' + left.slice(0, 6).join(', ') + (left.length > 6 ? '…' : ''));
+  if (!(await exists(samples, WOW.control))) problems.push('the control tone is missing');
+  if (!(await exists(beats, WOW.pilot))) problems.push('the pilot is missing');
+  const t2 = await readText(wowDir, wowSettings);
+  for (const [k, v] of WOW.liveValues) if (getKey(t2, k) !== v) problems.push(`${k} is ${getKey(t2, k)}, not ${v}`);
+  if (problems.length) throw new Error(problems.join('; ') + '. Press LiveSkratch again to retry.');
+  return 'LiveSkratch mode.' + (parked ? ` Put ${parked} file${parked === 1 ? '' : 's'} of yours aside in LiveSkratch/parked.` : '') + ' Checked: samples has only the control tone, beats only the pilot.';
+}
+async function toNormal() {
+  let note = '';
+  const keep = (await exists(wowDir, WOW.keep, 'dir')) ? await wowDir.getDirectoryHandle(WOW.keep) : null;
+  if (keep && await exists(keep, 'settings-normal.txt')) await copyFile(keep, 'settings-normal.txt', wowDir, wowSettings);
+  else note = ' The original settings backup is on the Mac that ran the script, so delay and reverb stay at 0.';
+  let t = await readText(wowDir, wowSettings);
+  for (const [k, v] of WOW.normalValues) t = setKey(t, k, v);
+  await writeFile(wowDir, wowSettings, t);
+  const samples = await wowDir.getDirectoryHandle('samples'), beats = await wowDir.getDirectoryHandle('beats');
+  for (const n of [WOW.control, ...WOW.legacy]) await tryRemove(samples, n);
+  for (const n of [WOW.pilot, ...WOW.legacy]) await tryRemove(beats, n);
+  let restored = 0;
+  if (keep && await exists(keep, 'parked', 'dir')) {
+    const pk = await keep.getDirectoryHandle('parked');
+    for (const [sub, dir] of [['samples', samples], ['beats', beats]]) {
+      if (!(await exists(pk, sub, 'dir'))) continue;
+      const src = await pk.getDirectoryHandle(sub), names = [];
+      for await (const [name, h] of src.entries()) if (!name.startsWith('.')) names.push([name, h.kind]);
+      for (const [n, k] of names) { await moveEntry(src, n, k, dir); restored++; }
+    }
+  }
+  await tryRemove(wowDir, WOW.marker); await tryRemove(wowDir, WOW.legacyMarker);
+  await cleanDotFiles();
+  return 'Normal mode. Restored your settings' + (restored ? ` and ${restored} file${restored === 1 ? '' : 's'}.` : '.') + note;
+}
+// Switch, or re-apply LiveSkratch to put aside files that are still on the WOW.
+async function applyWow(want) {
+  const mode = await wowMode();
+  if (want === 'normal' && mode === 'normal') return wowRefresh();
+  $('wowState').textContent = 'Switching… don’t unplug the WOW.';
+  try { wowRefresh((want === 'normal' ? await toNormal() : await toLiveSkratch()) + ' Done: eject the WOW and turn it off and on (it only reads its files when it starts).'); }
+  catch (err) { wowRefresh('Switch failed: ' + err.message); }
+}
+if (!window.showDirectoryPicker) { $('wowNoFs').hidden = false; $('wowFs').hidden = true; }
+else {
+  $('wowPick').addEventListener('click', async () => {
+    try {
+      let dir = null;
+      try { dir = await idb('readonly', st => st.get('wowDir')); } catch (e) {}
+      if (dir && (await dir.requestPermission({ mode: 'readwrite' })) === 'granted' && !wowDir && await findSettings(dir)) { await useWowDir(dir, true); return; }
+      dir = await window.showDirectoryPicker({ id: 'wow', mode: 'readwrite' });
+      await useWowDir(dir, true);
+    } catch (e) { if (e.name !== 'AbortError') wowRefresh('Couldn’t open that folder: ' + e.message); }
+  });
+  $('wowMode').addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (b && wowDir) applyWow(b.dataset.v);
+  });
+  wowRefresh();
+  idb('readonly', st => st.get('wowDir')).then(d => d && useWowDir(d, false)).catch(() => {});
+}
+
+// ---------- SKREEN: video on the same tape as the audio ----------
+// Every captured frame is stamped with the audio tape's write position (the engine's absolute sample count) at
+// the moment it arrived, and the screen shows the frame under the needle. Picture and sound share one tape, so
+// they can't drift apart, and Live / Record / Loop work unchanged: in Loop the tape is held, so no new frames.
+// Frames are kept as small JPEGs (640×360), about 50 MB for 45 s.
+const VIDEO_SOURCES = ['test', 'tab', 'vfile', 'cam'];
+const vLive = document.createElement('video'); vLive.muted = true; vLive.playsInline = true;      // shared tab / camera (its sound goes in through Web Audio)
+const vFile = document.createElement('video'); vFile.loop = true; vFile.playsInline = true;       // a video file
+let vFileNode = null;          // its MediaElementSource: a media element can only ever have one
+let tabStream = null, camStream = null;
+let demoStart = 0;             // when the built-in loop started, on the audio clock
+let clock = { w: 0, play: 0, rate: 0, t: 0, frozen: false };   // the engine's last report (60 a second)
+
+// where the tape's write head and the needle are right now, between reports
+function engineNow() {
+  const sr = ctx ? ctx.sampleRate : 48000, dt = Math.min(0.1, (performance.now() - clock.t) / 1000);
+  const w = clock.frozen ? clock.w : clock.w + dt * sr;
+  let p = clock.play + clock.rate * dt * sr;
+  if (!clock.frozen && p > w - 32) p = w - 32;
+  return { w, p, sr };
+}
+
+const VW = 640, VH = 360;
+const VT = { stamps: [], blobs: [], fps: 30, max: 1400, busy: 0, last: 0, gen: 0, tapeId: -1 };
+const vEnc = (typeof OffscreenCanvas !== 'undefined') ? new OffscreenCanvas(VW, VH) : Object.assign(document.createElement('canvas'), { width: VW, height: VH });
+const vEncX = vEnc.getContext('2d');
+const bmpCache = new Map();    // blob -> ImageBitmap, most recently used last
+function vtConfig() { const sec = +S.tapeSec; VT.fps = sec <= 45 ? 30 : sec <= 120 ? 20 : 10; VT.max = Math.ceil(sec * VT.fps) + 30; }
+function vtReset() { VT.stamps = []; VT.blobs = []; for (const b of bmpCache.values()) b.close && b.close(); bmpCache.clear(); shown = null; }
+function fit(c, src, sw, sh, W, H) {
+  c.fillStyle = '#000'; c.fillRect(0, 0, W, H);
+  if (!sw || !sh) return;
+  const k = Math.min(W / sw, H / sh), w = sw * k, h = sh * k;
+  c.drawImage(src, (W - w) / 2, (H - h) / 2, w, h);
+}
+const toBlob = (cv) => cv.convertToBlob ? cv.convertToBlob({ type: 'image/jpeg', quality: 0.72 })
+  : new Promise(res => cv.toBlob(res, 'image/jpeg', 0.72));
+
+// put one frame on the tape, stamped with where the write head is now
+async function captureFrame(paint) {
+  if (!node || clock.frozen || VT.busy >= 3 || !clock.t) return;
+  const now = performance.now();
+  if (now - VT.last < 1000 / VT.fps - 3) return;
+  VT.last = now;
+  const { w, sr } = engineNow(), stamp = w + (S.vOffset / 1000) * sr, gen = VT.gen;
+  paint(vEncX, VW, VH);
+  VT.busy++;
+  try {
+    const blob = await toBlob(vEnc);
+    if (!blob || gen !== VT.gen) return;
+    let i = VT.stamps.length; while (i > 0 && VT.stamps[i - 1] > stamp) i--;   // encodes can finish out of order
+    VT.stamps.splice(i, 0, stamp); VT.blobs.splice(i, 0, blob);
+    const oldest = engineNow().w - (st.tapeLen || 45 * sr);
+    while (VT.stamps.length > VT.max || (VT.stamps.length && VT.stamps[0] < oldest)) { VT.stamps.shift(); dropBmp(VT.blobs.shift()); }
+  } catch (e) {} finally { VT.busy--; }
+}
+function dropBmp(blob) { const b = bmpCache.get(blob); if (b) { b.close && b.close(); bmpCache.delete(blob); } }
+
+// a new source: start a fresh picture tape and follow the new frames
+function vtStartSource() {
+  VT.gen++; vtConfig();
+  const gen = VT.gen, el = S.liveDev === 'vfile' ? vFile : vLive;
+  if (S.liveDev !== 'tab' && S.liveDev !== 'cam' && S.liveDev !== 'vfile') return screenUI();
+  const grab = () => captureFrame((c, W, H) => fit(c, el, el.videoWidth, el.videoHeight, W, H));
+  if (el.requestVideoFrameCallback) {
+    const step = () => { if (gen !== VT.gen) return; grab(); el.requestVideoFrameCallback(step); };
+    el.requestVideoFrameCallback(step);
+  } else {
+    const step = () => { if (gen !== VT.gen) return; grab(); setTimeout(step, 1000 / VT.fps); };
+    step();
+  }
+  screenUI();
+}
+
+// ---- the built-in demo video: drawn from where the built-in loop is, so scratching it is easy to see ----
+// 8 s at 120 bpm: KAAAHHH on bars 1 and 3, FRESHHH on bars 2 and 4 (see renderTestLoop).
+const DEMO_COL = ['#ff3b5c', '#6b8cff', '#00e39a', '#ffb547'];
+function drawDemo(c, W, H, t) {
+  const beat = t * 2, bar = Math.floor(beat / 4) % 4, inBar = beat % 4, col = DEMO_COL[bar];
+  c.fillStyle = '#000'; c.fillRect(0, 0, W, H);
+  // grid that slides with time, so direction is obvious
+  c.strokeStyle = '#1c1b26'; c.lineWidth = 1;
+  const off = (t * 80) % 40;
+  for (let x = -off; x < W; x += 40) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, H); c.stroke(); }
+  for (let y = 0; y < H; y += 40) { c.beginPath(); c.moveTo(0, y); c.lineTo(W, y); c.stroke(); }
+  // a record turning at 33⅓ with a label marker
+  const cx = W * 0.2, cy = H * 0.47, r = H * 0.3, a = t * 2 * Math.PI * (100 / 3) / 60;
+  c.fillStyle = '#0b0b10'; c.beginPath(); c.arc(cx, cy, r, 0, 2 * Math.PI); c.fill();
+  c.strokeStyle = '#2a2836'; for (let k = 0.45; k < 1; k += 0.08) { c.beginPath(); c.arc(cx, cy, r * k, 0, 2 * Math.PI); c.stroke(); }
+  c.fillStyle = col; c.beginPath(); c.arc(cx, cy, r * 0.34, 0, 2 * Math.PI); c.fill();
+  c.strokeStyle = '#000'; c.lineWidth = 6; c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx + Math.cos(a) * r * 0.34, cy + Math.sin(a) * r * 0.34); c.stroke();
+  c.strokeStyle = '#e9e6ff'; c.lineWidth = 3; c.beginPath(); c.moveTo(cx + Math.cos(a) * r * 0.5, cy + Math.sin(a) * r * 0.5); c.lineTo(cx + Math.cos(a) * r * 0.95, cy + Math.sin(a) * r * 0.95); c.stroke();
+  // a ball that lands on every beat
+  const bx = W * 0.42 + (inBar / 4) * W * 0.5, by = H * 0.8 - Math.abs(Math.sin(Math.PI * (beat % 1))) * H * 0.42;
+  c.fillStyle = '#e9e6ff'; c.beginPath(); c.arc(bx, by, 13, 0, 2 * Math.PI); c.fill();
+  c.fillStyle = '#3a3842'; c.fillRect(W * 0.4, H * 0.8 + 13, W * 0.56, 3);
+  // the word, when the stab is sounding
+  const inStab = (s, len) => { const u = (t - s + 8) % 8; return u < len ? u : -1; };
+  const ah = Math.max(inStab(0, 1.6), inStab(4, 1.6)), fr = Math.max(inStab(1.94, 0.85), inStab(5.94, 0.85));
+  const word = ah >= 0 ? 'KAAAHHH' : fr >= 0 ? 'FRESHHH' : '', u = ah >= 0 ? ah / 1.6 : fr / 0.85;
+  if (word) {
+    c.save(); c.globalAlpha = Math.max(0.15, 1 - u * 0.9); c.fillStyle = col;
+    c.font = `600 ${Math.round(H * (0.24 - 0.06 * u))}px "Saira Condensed", "Arial Narrow", sans-serif`;
+    c.textAlign = 'center'; c.fillText(word, W * 0.68, H * 0.36); c.restore();
+  }
+  // a running clock
+  c.fillStyle = '#e9e6ff'; c.font = '600 22px "Saira Condensed", "Arial Narrow", sans-serif'; c.textAlign = 'left';
+  c.fillText(`BAR ${bar + 1} · BEAT ${Math.floor(inBar) + 1}`, 18, H - 18);
+  c.textAlign = 'right'; c.fillText(t.toFixed(2) + ' s', W - 18, H - 18);
+}
+function demoTime() { const d = testBuffer ? testBuffer.duration : 8; return ctx ? ((ctx.currentTime - demoStart) % d + d) % d : 0; }
+
+// ---- the screen ----
+let shown = null, decoding = null;
+const scr = $('screen'), sx = scr.getContext('2d');
+function hasPicture() {
+  if (S.liveDev === 'test') return true;
+  if (S.liveDev === 'tab' || S.liveDev === 'cam') return !!(vLive.srcObject && vLive.videoWidth);
+  if (S.liveDev === 'vfile') return !!vFile.videoWidth;
+  return false;
+}
+function frameAt(p) {   // the last frame at or before tape position p
+  const a = VT.stamps; let lo = 0, hi = a.length - 1, best = -1;
+  while (lo <= hi) { const m = (lo + hi) >> 1; if (a[m] <= p) { best = m; lo = m + 1; } else hi = m - 1; }
+  return best < 0 ? (a.length ? 0 : -1) : best;
+}
+function want(blob) {   // decode a frame (one at a time); keep about 4 s of decoded frames for back-and-forth scratching
+  const b = bmpCache.get(blob);
+  if (b) { bmpCache.delete(blob); bmpCache.set(blob, b); return b; }
+  if (!decoding) {
+    decoding = blob;
+    createImageBitmap(blob).then(bm => {
+      bmpCache.set(blob, bm);
+      while (bmpCache.size > 120) { const [k, v] = bmpCache.entries().next().value; v.close && v.close(); bmpCache.delete(k); }
+    }).catch(() => {}).finally(() => { decoding = null; });
+  }
+  return null;
+}
+function drawScreen() {
+  if (!ctx) return;
+  const W = scr.width, H = scr.height;
+  if (S.liveDev === 'test') captureFrame((c, w, h) => drawDemo(c, w, h, demoTime()));
+  if (!hasPicture()) { sx.fillStyle = '#000'; sx.fillRect(0, 0, W, H); return; }
+  const { w, p, sr } = engineNow(), lag = (w - p) / sr;
+  const live = !clock.frozen && lag < 0.05 && Math.abs(clock.rate - 1) < 0.02;
+  if (live) {   // at the present: the live picture itself, sharper than the tape
+    if (S.liveDev === 'test') drawDemo(sx, W, H, demoTime());
+    else { const el = S.liveDev === 'vfile' ? vFile : vLive; fit(sx, el, el.videoWidth, el.videoHeight, W, H); }
+  } else {
+    const i = frameAt(p);
+    if (i >= 0) { const bm = want(VT.blobs[i]); if (bm) shown = bm; }
+    if (shown) sx.drawImage(shown, 0, 0, W, H); else { sx.fillStyle = '#000'; sx.fillRect(0, 0, W, H); }
+  }
+  // where the needle is: LIVE, how far behind, or LOOP
+  const tag = clock.frozen ? 'LOOP' : live ? 'LIVE' : `−${lag < 10 ? lag.toFixed(2) : lag.toFixed(1)} s`;
+  sx.font = '600 30px "Saira Condensed", "Arial Narrow", sans-serif'; sx.textAlign = 'left';
+  const tw = sx.measureText(tag).width + 24;
+  sx.fillStyle = 'rgba(0,0,0,0.6)'; sx.fillRect(16, 16, tw, 42);
+  sx.fillStyle = clock.frozen ? '#ffb547' : live ? '#00e39a' : '#ff3b5c'; sx.fillText(tag, 28, 47);
+  if (Math.abs(clock.rate) > 0.02 && !live) {
+    const sp = `${clock.rate.toFixed(2)}×`; sx.textAlign = 'right'; sx.fillStyle = 'rgba(0,0,0,0.6)';
+    const sw = sx.measureText(sp).width + 24; sx.fillRect(W - 16 - sw, 16, sw, 42); sx.fillStyle = '#e9e6ff'; sx.fillText(sp, W - 28, 47);
+  }
+  // how much picture is on the tape, and where the needle sits in it
+  if (VT.stamps.length > 1) {
+    const a = VT.stamps[0], b = Math.max(VT.stamps[VT.stamps.length - 1], w);
+    const x = (p - a) / Math.max(1, b - a);
+    sx.fillStyle = 'rgba(233,230,255,0.25)'; sx.fillRect(0, H - 6, W, 6);
+    sx.fillStyle = '#ff3b5c'; sx.fillRect(Math.max(0, Math.min(1, x)) * W - 3, H - 14, 6, 14);
+  }
+}
+
+// what the screen says when there's no picture yet
+function screenUI() {
+  const e = $('screenEmpty'), d = S.liveDev;
+  document.querySelectorAll('#srcSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === d));
+  $('tabPick').style.display = d === 'tab' ? '' : 'none';
+  let msg = '';
+  if (d === 'tab' && !tabStream) msg = '<p>No tab shared yet.</p><button class="primary" id="emptyTab">Share a tab…</button><p class="note">Pick the tab and keep <b>Share tab audio</b> on, so its sound comes too.</p>';
+  else if (d === 'vfile' && !vFile.src) msg = '<p>No video file yet.</p><button class="primary" id="emptyFile">Open a video…</button>';
+  else if (!VIDEO_SOURCES.includes(d)) msg = '<p>This source is sound only, so there’s no picture.</p><p class="note">Pick Demo, Tab, File or Camera below to scratch video.</p>';
+  e.innerHTML = msg; e.hidden = !msg;
+  const b1 = $('emptyTab'); if (b1) b1.onclick = () => pickTab();
+  const b2 = $('emptyFile'); if (b2) b2.onclick = () => $('vfilePick').click();
+  $('screenNote').textContent = S.ctrlDev === 'sim' ? 'Drag across the picture to scratch it.' : '';
+}
+
+// sharing a tab (Chrome): picture and sound in one go; its sound is kept off your speakers so you only hear the scratch
+async function pickTab() {
+  try {
+    const s = await navigator.mediaDevices.getDisplayMedia({
+      video: { frameRate: 30 },
+      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, suppressLocalAudioPlayback: true },
+      preferCurrentTab: false, selfBrowserSurface: 'exclude', surfaceSwitching: 'include', systemAudio: 'include',
+    });
+    if (tabStream) tabStream.getTracks().forEach(t => t.stop());
+    tabStream = s;
+    s.getVideoTracks()[0].addEventListener('ended', () => { if (tabStream === s) { tabStream = null; if (node) applyRouting(); else screenUI(); } });
+    if (!s.getAudioTracks().length) $('screenNote').textContent = 'No sound came with that share: share again and keep “Share tab audio” on.';
+    S.liveDev = 'tab'; save('liveDev'); if ($('liveDev').value !== undefined) $('liveDev').value = 'tab';
+    if (node) await applyRouting(); else screenUI();
+    return true;
+  } catch (e) { $('screenNote').textContent = e.name === 'NotAllowedError' ? 'Sharing was cancelled.' : 'Couldn’t share: ' + e.message; return false; }
+}
+$('tabPick').addEventListener('click', pickTab);
+$('vfilePick').addEventListener('change', (e) => {
+  const f = e.target.files && e.target.files[0]; if (!f) return;
+  if (vFile.src) URL.revokeObjectURL(vFile.src);
+  vFile.src = URL.createObjectURL(f);
+  $('vfileName').textContent = '· ' + f.name;
+  S.liveDev = 'vfile'; save('liveDev');
+  if (typeof pickSrc !== 'undefined') { pickSrc = 'vfile'; stepsUI(); }
+  if (node) { $('liveDev').value = 'vfile'; applyRouting(); }
+});
+$('srcSeg').addEventListener('click', async (e) => {
+  const b = e.target.closest('button'); if (!b || !node) return;
+  const v = b.dataset.v;
+  if (v === 'tab' && !tabStream) { await pickTab(); return; }
+  if (v === 'vfile' && !vFile.src) { $('vfilePick').click(); return; }
+  S.liveDev = v; save('liveDev'); $('liveDev').value = v; applyRouting();
+});
+$('vOffset').value = S.vOffset; $('vOffsetOut').textContent = S.vOffset + ' ms';
+$('vOffset').addEventListener('input', (e) => { S.vOffset = +e.target.value; save('vOffset'); $('vOffsetOut').textContent = S.vOffset + ' ms'; vtReset(); });
+
+// drag across the picture to scratch it (with the mouse or trackpad as the controller)
+let sdrag = null;
+scr.addEventListener('pointerdown', (e) => {
+  if (S.ctrlDev !== 'sim' || !node) return;
+  scr.setPointerCapture(e.pointerId); scr.classList.add('dragging');
+  sdrag = { x: e.clientX, t: performance.now(), v: 0 };
+  node.port.postMessage({ type: 'simHand', down: true, v: 0 });
+});
+scr.addEventListener('pointermove', (e) => {
+  if (!sdrag) return;
+  const t = performance.now(), dt = Math.max(1, t - sdrag.t) / 1000;
+  const v = ((e.clientX - sdrag.x) / dt) / (scr.clientWidth * 0.5);   // half the picture's width a second = 1×
+  sdrag.v = sdrag.v * 0.4 + v * 0.6; sdrag.x = e.clientX; sdrag.t = t;
+  node.port.postMessage({ type: 'simHand', down: true, v: Math.max(-12, Math.min(12, sdrag.v)) });
+});
+setInterval(() => { if (sdrag && performance.now() - sdrag.t > 40) { sdrag.v *= 0.3; node.port.postMessage({ type: 'simHand', down: true, v: sdrag.v }); } }, 30);
+const endSdrag = () => { if (!sdrag) return; sdrag = null; scr.classList.remove('dragging'); node.port.postMessage({ type: 'simHand', down: false, v: 0 }); };
+scr.addEventListener('pointerup', endSdrag); scr.addEventListener('pointercancel', endSdrag);
+
+// ---------- boot ----------
+syncButtons(); showCal();
+// ---------- the guided steps: 1 what to scratch · 2 how you scratch · 3 start ----------
+let pickSrc = VIDEO_SOURCES.includes(S.liveDev) && S.liveDev !== 'vfile' ? S.liveDev : 'test';
+let pickCtl = S.ctrlDev === 'sim' ? 'sim' : 'deck';
+function stepsUI() {
+  document.querySelectorAll('#pickSrc button').forEach(b => b.classList.toggle('on', b.dataset.v === pickSrc));
+  document.querySelectorAll('#pickCtl button').forEach(b => b.classList.toggle('on', b.dataset.v === pickCtl));
+  const n = {
+    test: 'The demo is a beat with “KAAAHHH” and “FRESHHH” stabs, and a picture that moves with it.',
+    tab: 'Chrome will ask which tab to share: pick it and keep “Share tab audio” on. Its sound stays off your speakers, so you hear only the scratch.',
+    vfile: vFile.src ? 'Ready: the video plays on a loop.' : 'You’ll be asked to choose a video file.',
+    cam: 'The browser will ask to use the camera and its microphone. Use headphones, or the microphone will hear the speakers.',
+  }[pickSrc];
+  $('stepNote').textContent = n + (pickCtl === 'deck' ? ' Then pick the input your WOW or deck is on, and calibrate.' : ' Then drag across the picture to scratch.');
+}
+$('pickSrc').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  pickSrc = b.dataset.v;
+  if (pickSrc === 'vfile' && !vFile.src) $('vfilePick').click();   // pick it now, while the click counts
+  stepsUI();
+});
+$('pickCtl').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; pickCtl = b.dataset.v; stepsUI(); });
+stepsUI();
+
+$('startBtn').addEventListener('click', async () => {
+  $('startBtn').disabled = true; $('startErr').textContent = '';
+  try {
+    if (!window.AudioWorkletNode) throw new Error('This browser has no AudioWorklet — use Chrome.');
+    if (pickSrc === 'vfile' && !vFile.src) { $('vfilePick').click(); throw new Error('Choose a video file first.'); }
+    if (pickSrc === 'tab') {                                    // Chrome only shares from a click, so ask first
+      if (!navigator.mediaDevices.getDisplayMedia) throw new Error('This browser can’t share a tab — use Chrome.');
+      if (!(await pickTab())) throw new Error('No tab shared — press Start and pick one.');
+    }
+    S.liveDev = pickSrc; save('liveDev');
+    if (pickCtl === 'sim') { S.ctrlDev = 'sim'; save('ctrlDev'); }
+    else if (S.ctrlDev === 'sim') { S.ctrlDev = ''; save('ctrlDev'); }    // the first audio input, until you pick
+    S.tab = pickCtl === 'deck' ? 'setup' : 'scratch'; save('tab');
+    document.querySelectorAll('#tab button').forEach(b => b.classList.toggle('on', b.dataset.v === S.tab)); showTab();
+    await start();
+    if (pickCtl === 'deck' && S.ctrlDev === 'sim') {             // start on the first audio input; Setup lets you pick another
+      const first = [...$('ctrlDev').options].find(o => o.value !== 'sim');
+      if (first) { S.ctrlDev = first.value; save('ctrlDev'); $('ctrlDev').value = first.value; await applyRouting(); }
+    }
+    $('gate-overlay').remove();
+    screenUI();
+  } catch (err) {
+    $('startErr').textContent = err.message || String(err);
+    $('startBtn').disabled = false;
+  }
+});
+})();
+</script>
+</body>
+</html>
