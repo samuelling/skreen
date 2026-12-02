@@ -8,6 +8,10 @@ Skreen is LiveSkratch's web app (samuelling/scratcher) with a video track added 
 - The video layer is all in `src/app.html` ("SKREEN: video on the same tape as the audio"): frames stamped with the tape's write position, shown at the needle.
 - Settings are stored under `skreen.` (not `scratcher.`), since both apps live on linglab.org.
 
+## Beat to scratch over
+
+A second source (another tab's sound, a file, or spare interface inputs) that plays straight through at its own level, never on the tape or through the fader. Same code as LiveSkratch's web app (`routeBeat`, `pickBeatTab`, `beatUI`): a change to one goes into the other. Its shared tab is separate from the video's shared tab, and stays shared when the page is hidden; device inputs stop.
+
 ## Invisible Hands
 
 `invisible-hands.js` is a copy of the library from samuelling/invisiblehands (with its local lane). Refresh it from there when the library changes. Skreen's outputs, controls and cables are in `src/app.html` ("Invisible Hands: the scratch moves other apps"). Cables are saved by app slug and control id, not peer id. Send to peers on the local lane every frame; throttle everything else to 20 a second. LiveSkratch has the same block (without the video): a change to one goes into the other.

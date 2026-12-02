@@ -30,6 +30,10 @@ The audio engine is LiveSkratch's: live sound is written onto a tape (a ring of 
 
 At the present (Live, platter at 1×) the screen shows the live picture itself, at full quality. Frames cost about 50 MB for 45 s of tape; longer tapes keep fewer frames a second (20 for 2 min, 10 for 5 min). If the picture looks ahead of or behind the sound, **Feel → Picture offset** shifts it.
 
+## Beat to scratch over
+
+Setup → *Beat to scratch over* (or *＋ Add a beat* under Step 3): another browser tab's sound (Chrome, Edge; it goes quiet and plays through Skreen), a file, or spare interface inputs. It plays straight through at its own level, never on the tape and never through the fader, with Skreen or on its own output pair.
+
 ## Invisible Hands: scratch other apps
 
 Skreen has [Invisible Hands](https://linglab.org/invisiblehands/) built in. In the Hands card, start or join a room, then **Send the scratch to…** another app's control: the platter's speed, how hard you're scratching, the platter's angle, direction, how far behind live the needle is, or the fader swings that control around wherever its owner left it.
