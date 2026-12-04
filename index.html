@@ -207,6 +207,7 @@
   .srcbar .seg button { text-transform: none; letter-spacing: .02em; }
   .hands-grid { display: grid; grid-template-columns: minmax(260px, 360px) 1fr; gap: 18px; align-items: start; }
   @media (max-width: 760px) { .hands-grid { grid-template-columns: 1fr; } }
+  #tab-scratch .hands-grid { grid-template-columns: 1fr; }   /* a column of its own beside the tape: the panel above its cables */
   .cable { gap: 8px; flex-wrap: wrap; }
   .cable select { max-width: 240px; }
   #handsBadge { margin-right: 10px; }
@@ -334,8 +335,6 @@
           <input type="range" id="simFader" class="grow" min="0" max="1" step="0.01" value="1">
         </div>
       </div>
-    </div>
-    <div class="col">
       <div class="card">
         <h2>Fader · <span id="xfState">open</span></h2>
         <div class="pad" id="pad"><b id="padLbl">Tap to cut</b><span id="padSub">sound on</span></div>
@@ -358,10 +357,12 @@
         <p class="note" id="playNote"></p>
       </div>
     </div>
-    <div class="card screen-card" id="handsCard">
-      <h2>Invisible Hands · scratch other apps</h2>
-      <p class="note">Your scratch can move other apps’ controls, and other apps (MEGA·CV, the console) can scratch Skreen. Apps open in this browser on linglab.org follow every move directly; apps elsewhere follow through the relay, a little later.</p>
-      <div class="hands-grid"><div id="handsPanel"></div><div id="handsCables" class="grow"></div></div>
+    <div class="col">   <!-- beside the playing controls on a computer, below them on a phone -->
+      <div class="card" id="handsCard">
+        <h2>Invisible Hands · scratch other apps</h2>
+        <p class="note">Your scratch can move other apps’ controls, and other apps (MEGA·CV, the console) can scratch Skreen. Apps open in this browser on linglab.org follow every move directly; apps elsewhere follow through the relay, a little later.</p>
+        <div class="hands-grid"><div id="handsPanel"></div><div id="handsCables" class="grow"></div></div>
+      </div>
     </div>
   </section>
 
@@ -2802,7 +2803,7 @@ $('startBtn').addEventListener('click', async () => {
     S.liveDev = pickSrc; save('liveDev');
     if (pickCtl === 'sim') { S.ctrlDev = 'sim'; save('ctrlDev'); }
     else if (S.ctrlDev === 'sim') { S.ctrlDev = ''; save('ctrlDev'); }    // the first audio input, until you pick
-    S.tab = pickCtl === 'deck' ? 'setup' : 'scratch'; save('tab');
+    S.tab = 'scratch'; save('tab');                              // straight to scratching; Setup has the full controls
     document.querySelectorAll('#tab button').forEach(b => b.classList.toggle('on', b.dataset.v === S.tab)); showTab();
     await start();
     if (pickCtl === 'deck' && S.ctrlDev === 'sim') {             // start on the first audio input; Setup lets you pick another
