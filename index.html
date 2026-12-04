@@ -153,8 +153,9 @@
   .choices button.on small { color: var(--ink); }
   button.big { font-size: 18px; padding: 12px 34px; }
   .screen-card { grid-column: 1 / -1; }
-  .screen-wrap { position: relative; width: 100%; max-height: 64vh; aspect-ratio: 16 / 9; margin: 0 auto; background: #000; border: 1.5px solid var(--line); border-radius: 8px; overflow: hidden; touch-action: none; }
-  #screen { width: 100%; height: 100%; display: block; cursor: grab; }
+  /* the screen takes the source's shape (--ar, set from the video), and shrinks as a whole to fit 64% of the window height */
+  .screen-wrap { --ar: 1.7778; position: relative; width: min(100%, calc(64vh * var(--ar))); aspect-ratio: var(--ar); margin: 0 auto; background: #000; border: 1.5px solid var(--line); border-radius: 8px; overflow: hidden; touch-action: none; }
+  #screen { width: 100%; height: 100%; display: block; cursor: grab; object-fit: contain; }   /* never stretched */
   #screen.dragging { cursor: grabbing; }
   .screen-empty { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; color: var(--dim); text-align: center; padding: 20px; }
   .screen-empty[hidden] { display: none; }
@@ -2235,7 +2236,7 @@ else {
 // Every captured frame is stamped with the audio tape's write position (the engine's absolute sample count) at
 // the moment it arrived, and the screen shows the frame under the needle. Picture and sound share one tape, so
 // they can't drift apart, and Live / Record / Loop work unchanged: in Loop the tape is held, so no new frames.
-// Frames are kept as small JPEGs (640×360), about 50 MB for 45 s.
+// Frames are kept as small JPEGs in the source's own shape (about 640×360's worth of pixels), about 50 MB for 45 s.
 const VIDEO_SOURCES = ['test', 'tab', 'vfile', 'cam'];
 const vLive = document.createElement('video'); vLive.muted = true; vLive.playsInline = true;      // shared tab / camera (its sound goes in through Web Audio)
 const vFile = document.createElement('video'); vFile.loop = true; vFile.playsInline = true;       // a video file
@@ -2253,7 +2254,19 @@ function engineNow() {
   return { w, p, sr };
 }
 
-const VW = 640, VH = 360;
+const VW = 640, VH = 360, V_PIXELS = VW * VH;
+// frame size for a source of aspect a (width / height): the same number of pixels as 640×360, in its own shape
+function frameSize(a) {
+  if (!(a > 0.2 && a < 5)) a = 16 / 9;
+  const w = Math.round(Math.sqrt(V_PIXELS * a) / 2) * 2;
+  return [w, Math.max(2, Math.round(w / a / 2) * 2)];
+}
+// the aspect of what's on screen now (the demo is 16:9)
+function sourceAspect() {
+  if (S.liveDev === 'test') return 16 / 9;
+  const el = S.liveDev === 'vfile' ? vFile : vLive;
+  return el.videoWidth && el.videoHeight ? el.videoWidth / el.videoHeight : 0;
+}
 const VT = { stamps: [], blobs: [], fps: 30, max: 1400, busy: 0, last: 0, gen: 0, tapeId: -1 };
 const vEnc = (typeof OffscreenCanvas !== 'undefined') ? new OffscreenCanvas(VW, VH) : Object.assign(document.createElement('canvas'), { width: VW, height: VH });
 const vEncX = vEnc.getContext('2d');
@@ -2270,13 +2283,15 @@ const toBlob = (cv) => cv.convertToBlob ? cv.convertToBlob({ type: 'image/jpeg',
   : new Promise(res => cv.toBlob(res, 'image/jpeg', 0.72));
 
 // put one frame on the tape, stamped with where the write head is now
-async function captureFrame(paint) {
+async function captureFrame(paint, aspect) {
   if (!node || clock.frozen || VT.busy >= 3 || !clock.t) return;
   const now = performance.now();
   if (now - VT.last < 1000 / VT.fps - 3) return;
   VT.last = now;
   const { w, sr } = engineNow(), stamp = w + (S.vOffset / 1000) * sr, gen = VT.gen;
-  paint(vEncX, VW, VH);
+  const [fw, fh] = frameSize(aspect);
+  if (vEnc.width !== fw || vEnc.height !== fh) { vEnc.width = fw; vEnc.height = fh; }
+  paint(vEncX, fw, fh);
   VT.busy++;
   try {
     const blob = await toBlob(vEnc);
@@ -2294,7 +2309,7 @@ function vtStartSource() {
   VT.gen++; vtConfig();
   const gen = VT.gen, el = S.liveDev === 'vfile' ? vFile : vLive;
   if (S.liveDev !== 'tab' && S.liveDev !== 'cam' && S.liveDev !== 'vfile') return screenUI();
-  const grab = () => captureFrame((c, W, H) => fit(c, el, el.videoWidth, el.videoHeight, W, H));
+  const grab = () => captureFrame((c, W, H) => fit(c, el, el.videoWidth, el.videoHeight, W, H), el.videoWidth / el.videoHeight);
   if (el.requestVideoFrameCallback) {
     const step = () => { if (gen !== VT.gen) return; grab(); el.requestVideoFrameCallback(step); };
     el.requestVideoFrameCallback(step);
@@ -2369,10 +2384,19 @@ function want(blob) {   // decode a frame (one at a time); keep about 4 s of dec
   }
   return null;
 }
+// the screen's own shape follows the source (1280 on its long side), so nothing is squeezed into 16:9
+let screenAspect = 16 / 9;
+function shapeScreen(a) {
+  if (!(a > 0.2 && a < 5) || Math.abs(a - screenAspect) < 0.01 * screenAspect) return;
+  screenAspect = a;
+  if (a >= 1) { scr.width = 1280; scr.height = Math.round(1280 / a); } else { scr.height = 1280; scr.width = Math.round(1280 * a); }
+  scr.parentElement.style.setProperty('--ar', a.toFixed(4));
+}
 function drawScreen() {
   if (!ctx) return;
+  shapeScreen(sourceAspect());
   const W = scr.width, H = scr.height;
-  if (S.liveDev === 'test') captureFrame((c, w, h) => drawDemo(c, w, h, demoTime()));
+  if (S.liveDev === 'test') captureFrame((c, w, h) => drawDemo(c, w, h, demoTime()), 16 / 9);
   if (!hasPicture()) { sx.fillStyle = '#000'; sx.fillRect(0, 0, W, H); return; }
   const { w, p, sr } = engineNow(), lag = (w - p) / sr;
   const live = !clock.frozen && lag < 0.05 && Math.abs(clock.rate - 1) < 0.02;
@@ -2382,7 +2406,8 @@ function drawScreen() {
   } else {
     const i = frameAt(p);
     if (i >= 0) { const bm = want(VT.blobs[i]); if (bm) shown = bm; }
-    if (shown) sx.drawImage(shown, 0, 0, W, H); else { sx.fillStyle = '#000'; sx.fillRect(0, 0, W, H); }
+    if (shown) fit(sx, shown, shown.width, shown.height, W, H);   // each frame in its own shape (the source may have changed)
+    else { sx.fillStyle = '#000'; sx.fillRect(0, 0, W, H); }
   }
   // where the needle is: LIVE, how far behind, or LOOP
   const tag = clock.frozen ? 'LOOP' : live ? 'LIVE' : `−${lag < 10 ? lag.toFixed(2) : lag.toFixed(1)} s`;
@@ -2440,7 +2465,7 @@ $('vfilePick').addEventListener('change', (e) => {
   const f = e.target.files && e.target.files[0]; if (!f) return;
   if (vFile.src) URL.revokeObjectURL(vFile.src);
   vFile.src = URL.createObjectURL(f);
-  $('vfileName').textContent = '· ' + f.name;
+  const vn = $('vfileName'); if (vn) vn.textContent = '· ' + f.name;   // the Step 1 label is gone once Skreen has started
   S.liveDev = 'vfile'; save('liveDev');
   if (typeof pickSrc !== 'undefined') { pickSrc = 'vfile'; stepsUI(); }
   if (node) { $('liveDev').value = 'vfile'; applyRouting(); }
@@ -2587,6 +2612,7 @@ syncButtons(); showCal();
 let pickSrc = VIDEO_SOURCES.includes(S.liveDev) && S.liveDev !== 'vfile' ? S.liveDev : 'test';
 let pickCtl = S.ctrlDev === 'sim' ? 'sim' : 'deck';
 function stepsUI() {
+  if (!$('stepNote')) return;   // the steps are gone once Skreen has started
   document.querySelectorAll('#pickSrc button').forEach(b => b.classList.toggle('on', b.dataset.v === pickSrc));
   document.querySelectorAll('#pickCtl button').forEach(b => b.classList.toggle('on', b.dataset.v === pickCtl));
   const n = {
