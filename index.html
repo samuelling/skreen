@@ -1347,7 +1347,7 @@ function chanUI() {
   const few = (n) => n <= 2 ? ' If your interface has more inputs, this browser may only be passing the first two: use Chrome or Firefox, send the sources to inputs 1–2, or use the iPhone app.' : '';
   $('ctrlNote').textContent = sim ? 'Drag the platter on the Scratch tab. No deck needed.'
     : `${chans.ctrl} channel${chans.ctrl > 1 ? 's' : ''} from this device.` + (tc ? ' Pick the timecode deck’s left and right.' : ' The WOW is mono: pick the one input it’s on.') + few(chans.ctrl);
-  $('liveNote').textContent = fileish ? (S.liveDev === 'test' ? 'A built-in 120 bpm loop with vocoded “ahhh” and “fresh” stabs, so you can practise without other gear.' : 'Any audio file, played on a loop.')
+  $('liveNote').textContent = fileish ? (S.liveDev === 'test' ? 'A built-in loop of vocoded “ahhh” and “fresh” stabs, with no beat under them, so you can practise without other gear.' : 'Any audio file, played on a loop.')
     : `${chans.live} channel${chans.live > 1 ? 's' : ''} from this device. For a mono source, pick the same input for L and R.` + few(chans.live);
 }
 for (const [id, key] of [['ctrlA', 'ctrlA'], ['ctrlB', 'ctrlB'], ['liveL', 'liveL'], ['liveR', 'liveR']]) {
@@ -1858,28 +1858,12 @@ $('pilotBtn').addEventListener('click', () => {
   wavDownload('00-liveskratch-pilot.wav', sr, 2, sr * 10, pilotSample);
 });
 
-// ---------- built-in test loop: 8 s at 120 bpm, kick / snare / hats / bass, and vocoded "ahhh" and "fresh" stabs ----------
+// ---------- built-in test loop: 8 s, just the vocoded "ahhh" and "fresh" stabs, one a bar at 120 bpm ----------
 // Same as the iPhone app's TestLoop.synthetic: drums and bass synthesised here; the voice stabs come from src/stabs.js (tools/voice).
 async function renderTestLoop(sr) {
-  const frames = Math.floor(8 * sr), L = new Float32Array(frames), R = new Float32Array(frames), beat = sr / 2;   // 4 bars at 120 bpm
-  let seed = 99;
-  const noise = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 2147483648 - 1; };
+  const frames = Math.floor(8 * sr), L = new Float32Array(frames), R = new Float32Array(frames), beat = sr / 2;   // 8 s: 4 bars at 120 bpm
   const add = (i, l, r) => { if (i >= 0 && i < frames) { L[i] += l; R[i] += r; } };
-  const notes = [55, 55, 65.4, 49, 55, 55, 73.4, 65.4];
-  for (let b = 0; b < 16; b++) {
-    const s0 = Math.floor(b * beat);
-    if (b % 2 === 0 || b % 8 === 7) { let ph = 0;                                   // kick
-      for (let k = 0; k < Math.floor(0.35 * sr); k++) { const t = k / sr; ph += 2 * Math.PI * (48 + 110 * Math.exp(-t * 30)) / sr;
-        const v = 0.6 * Math.sin(ph) * Math.exp(-t * 7); add(s0 + k, v, v); } }
-    if (b % 2 === 1) for (let k = 0; k < Math.floor(0.25 * sr); k++) { const t = k / sr;   // snare
-      const v = (0.35 * noise() + 0.25 * Math.sin(2 * Math.PI * 190 * t)) * Math.exp(-t * 18); add(s0 + k, v * 0.9, v); }
-    for (let h = 0; h < 2; h++) { const hs = s0 + Math.floor(h * beat / 2);    // hats
-      for (let k = 0; k < Math.floor(0.05 * sr); k++) { const t = k / sr, v = 0.12 * noise() * Math.exp(-t * 90);
-        add(hs + k, v * (h === 0 ? 1 : 0.6), v * (h === 0 ? 0.6 : 1)); } }
-    let ph = 0;                                                                // bass
-    for (let k = 0; k < Math.floor(beat * 0.9); k++) { const t = k / sr; ph += 2 * Math.PI * notes[b % 8] / sr;
-      const v = 0.22 * Math.tanh(2.5 * Math.sin(ph)) * Math.exp(-t * 2.5); add(s0 + k, v, v); }
-  }
+  // just the two stabs, no drums or bass underneath: a clean scratch sample (the timing still counts 120 bpm)
   // vocoded "ahhh" and "fresh" (tools/voice/make_stabs.py): an original voice take on a low sawtooth carrier
   const pcm = new Int16Array(Uint8Array.from(atob(STABS.data), c => c.charCodeAt(0)).buffer), step = STABS.sr / sr;
   const stab = (s0, [o, n], gain) => {
@@ -1933,7 +1917,7 @@ const HELP = {
     ['Signals', [
       ['◉', 'Control signal', 'WOW tone: the LiveSkratch tone played by a WOW (its output is mono, so pick the one input it’s on). Stereo timecode: Serato or Traktor control vinyl or CDs, or the LiveSkratch timecode file played by an SC-1000 / SC-500. Timecode needs two inputs and tracks even more tightly.'],
       ['🔊', 'WOW volume up', 'Turn the WOW’s own volume most of the way up, then set the mixer channel’s gain so the WOW in meter reads strongly (about halfway or more) without clipping. Too quiet, and LiveSkratch hears hiss and bleed from your other sources over the tone: playback wobbles, scratches spin out, and calibration says Speed unsteady.'],
-      ['♫', 'What you scratch', 'The built-in “ahhh / fresh” loop or any audio file, so you can practise without other gear, or a live input from your interface: pick its left and right inputs (the same input twice for a mono source).'],
+      ['♫', 'What you scratch', 'The built-in “ahhh / fresh” stabs (no beat under them) or any audio file, so you can practise without other gear, or a live input from your interface: pick its left and right inputs (the same input twice for a mono source).'],
       ['🥁', 'Beat to scratch over', 'A beat or track that plays straight through at its own level, never on the tape and never through the fader. From another tab: a beat site or player in Chrome or Edge (on Windows, share the whole screen with its sound to bring in any app); that tab goes quiet and plays through here. From a file: played round and round. From spare interface inputs: a drum machine, phone or beat app plugged in. Out: with Skreen, or its own output pair (say, to its own mixer channel). On a Mac, other apps’ sound already plays: set them to the same output device.'],
       ['◎', 'Virtual platter', 'Choose it as the control to scratch by dragging the on-screen platter. No deck needed.'],
       ['▸', 'Output', 'Pick an output your interface doesn’t mix with its own direct monitoring, or turn direct monitoring off, so you hear only the scratch and not the raw tone.'],
@@ -2348,7 +2332,7 @@ function frameSize(a) {
 }
 // the aspect of what's on screen now (the demo is 16:9)
 function sourceAspect() {
-  if (S.liveDev === 'test') return 16 / 9;
+  if (S.liveDev === 'test') return demoReady() ? demoVid.videoWidth / demoVid.videoHeight : 16 / 9;
   const el = S.liveDev === 'vfile' ? vFile : vLive;
   return el.videoWidth && el.videoHeight ? el.videoWidth / el.videoHeight : 0;
 }
@@ -2405,7 +2389,7 @@ function vtStartSource() {
   screenUI();
 }
 
-// ---- the built-in demo video: drawn from where the built-in loop is, so scratching it is easy to see ----
+// ---- the drawn demo (the stand-in if the filmed one can't load): drawn from where the built-in loop is, so scratching it is easy to see ----
 // 8 s at 120 bpm: KAAAHHH on bars 1 and 3, FRESHHH on bars 2 and 4 (see renderTestLoop).
 const DEMO_COL = ['#ff3b5c', '#6b8cff', '#00e39a', '#ffb547'];
 function drawDemo(c, W, H, t) {
@@ -2442,6 +2426,27 @@ function drawDemo(c, W, H, t) {
   c.textAlign = 'right'; c.fillText(t.toFixed(2) + ' s', W - 18, H - 18);
 }
 function demoTime() { const d = testBuffer ? testBuffer.duration : 8; return ctx ? ((ctx.currentTime - demoStart) % d + d) % d : 0; }
+
+// ---- the demo's picture: a dancer filmed to the demo beat (media/demo.webm, .mp4), played silently in step with the loop ----
+// The sound is the built-in loop above; the video just follows its clock. If the video can't load, the drawn demo stands in.
+const DEMO_FPS = 12, DEMO_COLS = 12;                 // the start screen's record uses media/demo-sprite.jpg: 8 s at 12 fps, 12 across
+const demoVid = document.createElement('video');
+demoVid.muted = true; demoVid.loop = true; demoVid.playsInline = true; demoVid.preload = 'auto';
+for (const [src, type] of [['media/demo.webm', 'video/webm'], ['media/demo.mp4', 'video/mp4']]) {
+  const so = document.createElement('source'); so.src = src; so.type = type; demoVid.appendChild(so);
+}
+const demoReady = () => demoVid.readyState >= 2 && demoVid.videoWidth > 0;
+function demoSync() {
+  if (!ctx || S.liveDev !== 'test') { if (!demoVid.paused) demoVid.pause(); return; }
+  if (demoVid.paused && demoVid.readyState >= 1) demoVid.play().catch(() => {});
+  if (!demoReady()) return;
+  const d = demoVid.duration || 8, t = demoTime() % d;
+  let diff = t - demoVid.currentTime; if (diff > d / 2) diff -= d; if (diff < -d / 2) diff += d;
+  if (Math.abs(diff) > 0.15) demoVid.currentTime = t;                                   // jumped (a new loop, a hiccup): catch up
+  else demoVid.playbackRate = Math.max(0.92, Math.min(1.08, 1 + diff * 0.8));          // small drift: lean on the speed
+}
+function paintDemo(c, W, H) { if (demoReady()) fit(c, demoVid, demoVid.videoWidth, demoVid.videoHeight, W, H); else drawDemo(c, W, H, demoTime()); }
+const demoSprite = new Image(); demoSprite.src = 'media/demo-sprite.jpg';
 
 // ---- the start screen's record: its label is the demo picture, and the picture follows the record ----
 // It turns at 33⅓ and does a quick baby scratch every 4 s (not with reduced motion); grab it to scratch the picture.
@@ -2480,7 +2485,11 @@ function demoTime() { const d = testBuffer ? testBuffer.duration : 8; return ctx
     g.beginPath(); g.moveTo(c + Math.cos(a) * R * 0.67, c + Math.sin(a) * R * 0.67); g.lineTo(c + Math.cos(a) * R * 0.95, c + Math.sin(a) * R * 0.95); g.stroke();
     const L = R * 0.6, tt = ((t % 8) + 8) % 8;                                                         // the label: a screen showing the picture at the record's time
     g.fillStyle = DEMO_COL[Math.floor(tt / 2) % 4]; g.beginPath(); g.arc(c, c, L, 0, 2 * Math.PI); g.fill();
-    drawDemo(px, pic.width, pic.height, tt);
+    if (demoSprite.complete && demoSprite.naturalWidth) {            // the filmed demo, from its frame sheet
+      const fw = demoSprite.naturalWidth / DEMO_COLS, rows = Math.round(8 * DEMO_FPS / DEMO_COLS), fh = demoSprite.naturalHeight / rows;
+      const k = Math.floor(tt * DEMO_FPS) % (DEMO_COLS * rows);
+      px.drawImage(demoSprite, (k % DEMO_COLS) * fw, Math.floor(k / DEMO_COLS) * fh, fw, fh, 0, 0, pic.width, pic.height);
+    } else drawDemo(px, pic.width, pic.height, tt);
     const pw = L * 1.72, ph = pw * 9 / 16;
     g.save(); g.beginPath(); g.roundRect ? g.roundRect(c - pw / 2, c - ph / 2, pw, ph, W * 0.012) : g.rect(c - pw / 2, c - ph / 2, pw, ph); g.clip();
     g.drawImage(pic, c - pw / 2, c - ph / 2, pw, ph); g.restore();
@@ -2544,12 +2553,13 @@ function drawScreen() {
   if (!ctx) return;
   shapeScreen(sourceAspect());
   const W = scr.width, H = scr.height;
-  if (S.liveDev === 'test') captureFrame((c, w, h) => drawDemo(c, w, h, demoTime()), 16 / 9);
+  demoSync();
+  if (S.liveDev === 'test') captureFrame((c, w, h) => paintDemo(c, w, h), demoReady() ? demoVid.videoWidth / demoVid.videoHeight : 16 / 9);
   if (!hasPicture()) { sx.fillStyle = '#000'; sx.fillRect(0, 0, W, H); return; }
   const { w, p, sr } = engineNow(), lag = (w - p) / sr;
   const live = !clock.frozen && lag < 0.05 && Math.abs(clock.rate - 1) < 0.02;
   if (live) {   // at the present: the live picture itself, sharper than the tape
-    if (S.liveDev === 'test') drawDemo(sx, W, H, demoTime());
+    if (S.liveDev === 'test') paintDemo(sx, W, H);
     else { const el = S.liveDev === 'vfile' ? vFile : vLive; fit(sx, el, el.videoWidth, el.videoHeight, W, H); }
   } else {
     const i = frameAt(p);

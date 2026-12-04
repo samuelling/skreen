@@ -6,7 +6,7 @@ Scratch video like a record. Skreen puts the picture and the sound of a video on
 
 ## What you can scratch
 
-- **Demo video:** built in, nothing to set up. A beat with vocoded "KAAAHHH" and "FRESHHH" stabs, and a picture drawn from the beat (a turning record, a ball landing on every beat, a running clock), so every scratch is easy to see.
+- **Demo video:** built in, nothing to set up. Vocoded "KAAAHHH" and "FRESHHH" stabs with no beat under them, and a dancer filmed to the same 8-second loop, played in step with the sound, so every scratch is easy to see. (If the video can't load, a drawn picture stands in.)
 - **A browser tab:** YouTube or anything else playing in Chrome. Chrome asks which tab to share; keep **Share tab audio** on. The tab's own sound is kept off your speakers, so you hear only the scratch. The share stays on when you switch to that tab to pick a video.
 - **A video file:** MP4, QuickTime and so on, on a loop.
 - **A camera:** its picture and its microphone. Use headphones.
