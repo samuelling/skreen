@@ -201,6 +201,14 @@
   .screen-wrap { --ar: 1.7778; position: relative; width: min(100%, calc(64vh * var(--ar))); aspect-ratio: var(--ar); margin: 0 auto; background: #000; border: 1.5px solid var(--line); border-radius: 8px; overflow: hidden; touch-action: none; }
   #screen { width: 100%; height: 100%; display: block; cursor: grab; object-fit: contain; }   /* never stretched */
   #screen.dragging { cursor: grabbing; }
+  /* full screen: the picture alone, filling the display, in its own shape on black. Browsers without full screen
+     for a page element (iPhone) get the same look by covering the window. */
+  .screen-wrap:fullscreen, .screen-wrap.fs { width: 100vw; height: 100vh; height: 100dvh; aspect-ratio: auto; border: 0; border-radius: 0; margin: 0; }
+  .screen-wrap.fs { position: fixed; inset: 0; z-index: 900; }
+  .fs-exit { display: none; position: absolute; top: 14px; right: 14px; z-index: 2; background: rgba(0,0,0,.55); border-color: rgba(255,255,255,.25); transition: opacity .4s; }
+  .screen-wrap:fullscreen .fs-exit, .screen-wrap.fs .fs-exit { display: block; }
+  .screen-wrap.idle .fs-exit { opacity: 0; pointer-events: none; }
+  .screen-wrap.idle #screen { cursor: none; }
   .screen-empty { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; color: var(--dim); text-align: center; padding: 20px; }
   .screen-empty[hidden] { display: none; }
   .srcbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; }
@@ -292,10 +300,12 @@
       <div class="screen-wrap">
         <canvas id="screen" width="1280" height="720"></canvas>
         <div class="screen-empty" id="screenEmpty"></div>
+        <button class="fs-exit" id="fsExit" title="Esc">✕ Exit full screen</button>
       </div>
       <div class="srcbar">
         <div class="seg" id="srcSeg"><button data-v="test">▶ Demo</button><button data-v="tab">⧉ Tab</button><button data-v="vfile">🎞 File</button><button data-v="cam">◉ Camera</button></div>
         <button id="tabPick">Share a different tab…</button>
+        <button id="fsBtn" title="V">⛶ Full screen <kbd>V</kbd></button>
         <span class="note" style="margin:0" id="screenNote"></span>
       </div>
     </div>
@@ -1897,6 +1907,7 @@ const HELP = {
   scratch: ['The Scratch tab', [
     ['Watching', [
       ['▶', 'Screen', 'Shows the frame under the needle. LIVE in green is the present; red counts how far behind it you are; LOOP is a held tape. The red tick along the bottom is where the needle sits in the picture you can reach. With the mouse as your controller, drag across the picture to scratch.'],
+      ['⛶', 'Full screen', 'Full screen (or V) shows the picture alone, filling the display in its own shape. Drag across it to scratch with the virtual platter; a deck, the keys and the cut all keep working. Esc or the Exit button leaves. On an iPhone the picture covers the window instead.'],
       ['⧉', 'Sources', 'Demo is built in. Tab shares a browser tab’s picture and sound (Chrome; keep Share tab audio on): its sound stays off your speakers, so you hear only the scratch, and the share stays on when you switch tabs. File plays a video on a loop. Camera uses its picture and microphone, and is switched off whenever Skreen is hidden.'],
       ['✋', 'Invisible Hands', 'Start or join a room in the Hands card. “Send the scratch to…” runs a cable from what the record is doing (platter speed, how hard you’re scratching, platter angle, direction, how far behind live, the fader) to any control of another app in the room: it swings that control around wherever its owner left it. Apps open in this browser on linglab.org follow every move directly; apps elsewhere follow through the relay, about 20 times a second and a little later. Other apps can scratch Skreen too (with the on-screen platter as the controller), cut its sound, switch Live, Record and Loop, and jump to now. Untick “Let others move my controls” to take them back.'],
       ['⏱', 'One tape', 'Each frame is stamped with where the sound was on the tape when it arrived, so picture and sound can’t drift apart. Frames are kept as small pictures: about 50 MB for 45 s. If picture and sound look out of step, use Picture offset on the Feel tab.'],
@@ -1911,7 +1922,7 @@ const HELP = {
       ['●', 'Record', 'Record: like a normal record. The needle stays wherever you leave it and plays on from there, anywhere on the tape (45 s to 5 min back, set in Feel).'],
       ['↻', 'Loop', 'Loop: the tape stops recording and holds still, so you can scratch the same stretch again and again, up to the whole tape. Tap Live or Record to carry on.'],
       ['⇥', 'Now', 'Jumps the needle to right now, in any mode.'],
-      ['⌨', 'Keys', '1 Live, 2 Record, 3 or F Loop. Space: now. Hold C: cut. ?: this help.'],
+      ['⌨', 'Keys', '1 Live, 2 Record, 3 or F Loop. Space: now. Hold C: cut. V: full screen. ?: this help.'],
     ]],
   ]],
   setup: ['Setup', [
@@ -2665,6 +2676,30 @@ scr.addEventListener('pointermove', (e) => {
 setInterval(() => { if (sdrag && performance.now() - sdrag.t > 40) { sdrag.v *= 0.3; node.port.postMessage({ type: 'simHand', down: true, v: sdrag.v }); } }, 30);
 const endSdrag = () => { if (!sdrag) return; sdrag = null; scr.classList.remove('dragging'); node.port.postMessage({ type: 'simHand', down: false, v: 0 }); };
 scr.addEventListener('pointerup', endSdrag); scr.addEventListener('pointercancel', endSdrag);
+
+// ---------- full screen: the picture alone (V or the button; Esc or the button to leave) ----------
+// Scratching by dragging the picture, the keys and a deck all keep working. Where a page element can't go full
+// screen (iPhone), the picture covers the window instead. The cursor and the exit button fade after 2.5 s still.
+const fsWrap = document.querySelector('.screen-wrap');
+const fsOn = () => document.fullscreenElement === fsWrap || fsWrap.classList.contains('fs');
+let fsIdle = 0;
+function fsWake() { fsWrap.classList.remove('idle'); clearTimeout(fsIdle); if (fsOn()) fsIdle = setTimeout(() => fsWrap.classList.add('idle'), 2500); }
+function fsUI() { $('fsBtn').classList.toggle('on', fsOn()); fsWake(); }
+async function toggleFullscreen() {
+  if (fsOn()) { if (document.fullscreenElement) await document.exitFullscreen().catch(() => {}); fsWrap.classList.remove('fs'); }
+  else if (fsWrap.requestFullscreen) { try { await fsWrap.requestFullscreen({ navigationUI: 'hide' }); } catch (e) { fsWrap.classList.add('fs'); } }
+  else fsWrap.classList.add('fs');
+  fsUI();
+}
+$('fsBtn').addEventListener('click', toggleFullscreen);
+$('fsExit').addEventListener('click', toggleFullscreen);
+document.addEventListener('fullscreenchange', fsUI);
+fsWrap.addEventListener('pointermove', fsWake);
+window.addEventListener('keydown', (e) => {
+  if (e.repeat || e.target.tagName === 'SELECT' || e.target.tagName === 'INPUT' || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.code === 'KeyV' && S.tab === 'scratch') toggleFullscreen();
+  else if (e.key === 'Escape' && fsWrap.classList.contains('fs')) toggleFullscreen();   // the window-covering kind; real full screen leaves by itself
+});
 
 // ---------- Invisible Hands: the scratch moves other apps, and other apps can scratch Skreen ----------
 // Outputs: what the record is doing. Controls: a remote hand on the record, the cut, the play mode, Now.
