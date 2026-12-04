@@ -154,11 +154,12 @@
   button.big { font-size: 18px; padding: 12px 34px; }
   .screen-card { grid-column: 1 / -1; }
   /* screen and platter side by side; on a narrow window the platter goes right under the screen */
-  .stage { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 18px; align-items: start; }
-  @media (max-width: 900px) { .stage { grid-template-columns: 1fr; } }
+  /* screen and platter side by side; held upright (a phone or tablet in portrait) the platter goes under the screen */
+  .stage { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) clamp(200px, 30vw, 340px); gap: 18px; align-items: start; }
+  @media (orientation: portrait) and (max-width: 900px) { .stage { grid-template-columns: 1fr; } }
   .stage-side .deck { grid-template-columns: 1fr; justify-items: center; gap: 14px; }
   .stage-side .readouts { width: 100%; }
-  .stage-side #platter { width: min(300px, 100%); height: auto; aspect-ratio: 1; }
+  .stage-side #platter { width: min(300px, 100%, 58vh); height: auto; aspect-ratio: 1; }   /* smaller on a short landscape phone */
   /* the screen takes the source's shape (--ar, set from the video), and shrinks as a whole to fit 64% of the window height */
   .screen-wrap { --ar: 1.7778; position: relative; width: min(100%, calc(64vh * var(--ar))); aspect-ratio: var(--ar); margin: 0 auto; background: #000; border: 1.5px solid var(--line); border-radius: 8px; overflow: hidden; touch-action: none; }
   #screen { width: 100%; height: 100%; display: block; cursor: grab; object-fit: contain; }   /* never stretched */
