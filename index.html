@@ -2333,7 +2333,7 @@ function frameSize(a) {
 }
 // the aspect of what's on screen now (the demo is 16:9)
 function sourceAspect() {
-  if (S.liveDev === 'test') return demoReady() ? demoVid.videoWidth / demoVid.videoHeight : 16 / 9;
+  if (S.liveDev === 'test') return demoAspect();
   const el = S.liveDev === 'vfile' ? vFile : vLive;
   return el.videoWidth && el.videoHeight ? el.videoWidth / el.videoHeight : 0;
 }
@@ -2445,8 +2445,16 @@ function demoSync() {
   let diff = t - demoVid.currentTime; if (diff > d / 2) diff -= d; if (diff < -d / 2) diff += d;
   if (Math.abs(diff) > 0.15) demoVid.currentTime = t;                                   // jumped (a new loop, a hiccup): catch up
   else demoVid.playbackRate = Math.max(0.92, Math.min(1.08, 1 + diff * 0.8));          // small drift: lean on the speed
+  if (!demoVid.seeking) {                                                               // keep the last good frame
+    if (demoLast.width !== demoVid.videoWidth || demoLast.height !== demoVid.videoHeight) { demoLast.width = demoVid.videoWidth; demoLast.height = demoVid.videoHeight; }
+    demoLastX.drawImage(demoVid, 0, 0, demoLast.width, demoLast.height); demoHave = true;
+  }
 }
-function paintDemo(c, W, H) { if (demoReady()) fit(c, demoVid, demoVid.videoWidth, demoVid.videoHeight, W, H); else drawDemo(c, W, H, demoTime()); }
+// While the video catches up (a seek, about once a loop) it has no picture for a moment: show its last good
+// frame, never the drawn stand-in, or the screen (and the tape) would flash between the two.
+const demoLast = document.createElement('canvas'), demoLastX = demoLast.getContext('2d'); let demoHave = false;
+const demoAspect = () => demoHave ? demoLast.width / demoLast.height : 16 / 9;
+function paintDemo(c, W, H) { if (demoHave) fit(c, demoLast, demoLast.width, demoLast.height, W, H); else drawDemo(c, W, H, demoTime()); }
 const demoSprite = new Image(); demoSprite.src = 'media/demo-sprite.jpg';
 
 // ---- the start screen's record: its label is the demo picture, and the picture follows the record ----
@@ -2555,7 +2563,7 @@ function drawScreen() {
   shapeScreen(sourceAspect());
   const W = scr.width, H = scr.height;
   demoSync();
-  if (S.liveDev === 'test') captureFrame((c, w, h) => paintDemo(c, w, h), demoReady() ? demoVid.videoWidth / demoVid.videoHeight : 16 / 9);
+  if (S.liveDev === 'test') captureFrame((c, w, h) => paintDemo(c, w, h), demoAspect());
   if (!hasPicture()) { sx.fillStyle = '#000'; sx.fillRect(0, 0, W, H); return; }
   const { w, p, sr } = engineNow(), lag = (w - p) / sr;
   const live = !clock.frozen && lag < 0.05 && Math.abs(clock.rate - 1) < 0.02;
