@@ -153,6 +153,12 @@
   .choices button.on small { color: var(--ink); }
   button.big { font-size: 18px; padding: 12px 34px; }
   .screen-card { grid-column: 1 / -1; }
+  /* screen and platter side by side; on a narrow window the platter goes right under the screen */
+  .stage { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 18px; align-items: start; }
+  @media (max-width: 900px) { .stage { grid-template-columns: 1fr; } }
+  .stage-side .deck { grid-template-columns: 1fr; justify-items: center; gap: 14px; }
+  .stage-side .readouts { width: 100%; }
+  .stage-side #platter { width: min(300px, 100%); height: auto; aspect-ratio: 1; }
   /* the screen takes the source's shape (--ar, set from the video), and shrinks as a whole to fit 64% of the window height */
   .screen-wrap { --ar: 1.7778; position: relative; width: min(100%, calc(64vh * var(--ar))); aspect-ratio: var(--ar); margin: 0 auto; background: #000; border: 1.5px solid var(--line); border-radius: 8px; overflow: hidden; touch-action: none; }
   #screen { width: 100%; height: 100%; display: block; cursor: grab; object-fit: contain; }   /* never stretched */
@@ -234,7 +240,8 @@
 <main>
   <!-- ================= SCRATCH ================= -->
   <section class="tab" id="tab-scratch">
-    <div class="card screen-card">
+    <div class="stage">
+    <div class="card stage-screen">
       <div class="screen-wrap">
         <canvas id="screen" width="1280" height="720"></canvas>
         <div class="screen-empty" id="screenEmpty"></div>
@@ -245,35 +252,38 @@
         <span class="note" style="margin:0" id="screenNote"></span>
       </div>
     </div>
+      <div class="stage-side">   <!-- the platter beside the screen, so it's never scrolled out of sight -->
+        <div class="card">
+          <div class="deck">
+            <canvas id="platter" width="600" height="600"></canvas>
+            <div class="readouts">
+              <div class="ro"><div class="k">SPEED</div><div class="v" id="roSpeed">0.00<small>×</small></div></div>
+              <div class="ro"><div class="k" id="lagKey">BEHIND LIVE</div><div class="v" id="roLag">0<small>ms</small></div></div>
+              <div class="ro"><div class="k">DIRECTION</div><div class="v" id="roDir">→</div></div>
+              <div class="ro"><div class="k">FADER</div><div class="v" id="roFader">0<small>%</small></div></div>
+              <div class="chips">
+                <span class="chip sig" id="chSig">SIGNAL</span>
+                <span class="chip lock" id="chLock">1× LOCK</span>
+                <span class="chip live" id="chLive">LIVE</span>
+                <span class="chip frz" id="chFrz">FROZEN</span>
+              </div>
+              <canvas class="meter" id="speedMeter" width="600" height="52" style="grid-column:1/-1"></canvas>
+            </div>
+          </div>
+          <div class="meters" style="margin-top:14px">
+            <span id="mCtrlLbl">WOW in</span><div class="bar"><i class="mCtrl"></i></div>
+            <span>live in</span><div class="bar"><i class="mLive"></i></div>
+            <span>out</span><div class="bar"><i class="mOut"></i></div>
+          </div>
+        </div>
+      </div>
+    </div>
     <div class="card screen-card" id="handsCard">
       <h2>Invisible Hands · scratch other apps</h2>
       <p class="note">Your scratch can move other apps’ controls, and other apps (MEGA·CV, the console) can scratch Skreen. Apps open in this browser on linglab.org follow every move directly; apps elsewhere follow through the relay, a little later.</p>
       <div class="hands-grid"><div id="handsPanel"></div><div id="handsCables" class="grow"></div></div>
     </div>
     <div class="col">
-      <div class="card">
-        <div class="deck">
-          <canvas id="platter" width="600" height="600"></canvas>
-          <div class="readouts">
-            <div class="ro"><div class="k">SPEED</div><div class="v" id="roSpeed">0.00<small>×</small></div></div>
-            <div class="ro"><div class="k" id="lagKey">BEHIND LIVE</div><div class="v" id="roLag">0<small>ms</small></div></div>
-            <div class="ro"><div class="k">DIRECTION</div><div class="v" id="roDir">→</div></div>
-            <div class="ro"><div class="k">FADER</div><div class="v" id="roFader">0<small>%</small></div></div>
-            <div class="chips">
-              <span class="chip sig" id="chSig">SIGNAL</span>
-              <span class="chip lock" id="chLock">1× LOCK</span>
-              <span class="chip live" id="chLive">LIVE</span>
-              <span class="chip frz" id="chFrz">FROZEN</span>
-            </div>
-            <canvas class="meter" id="speedMeter" width="600" height="52" style="grid-column:1/-1"></canvas>
-          </div>
-        </div>
-        <div class="meters" style="margin-top:14px">
-          <span id="mCtrlLbl">WOW in</span><div class="bar"><i class="mCtrl"></i></div>
-          <span>live in</span><div class="bar"><i class="mLive"></i></div>
-          <span>out</span><div class="bar"><i class="mOut"></i></div>
-        </div>
-      </div>
       <div class="card" id="simCard">
         <h2>Virtual platter</h2>
         <p class="note" style="margin-top:0">Control is set to <b>Virtual platter</b>: drag the record with the mouse. The app plays the same control signal a WOW or timecode deck would and runs it through the real decoder.</p>
