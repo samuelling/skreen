@@ -147,6 +147,13 @@
   .step h4 { margin: 0 0 12px; font: 600 15px/1 var(--wide); letter-spacing: .14em; text-transform: uppercase; color: var(--ink); display: flex; align-items: center; gap: 10px; }
   .step h4 i { font-style: normal; width: 26px; height: 26px; border-radius: 50%; border: 1.5px solid var(--G); color: var(--G); display: inline-flex; align-items: center; justify-content: center; }
   .choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
+  .browser { border: 1.5px solid var(--line); border-radius: 10px; padding: 12px 14px; margin: 4px 0 18px; font-size: 15px; line-height: 1.45; }
+  .browser b { font-size: 16px; }
+  .browser.ok { border-color: #00e39a; color: #c8f7e6; }
+  .browser.warn { border-color: #ffb547; background: rgba(255, 181, 71, 0.08); color: #ffe2b8; }
+  .browser .copy { margin-left: 8px; }
+  #browserBadge { margin-right: 10px; border-color: #ffb547; color: #ffb547; }
+  .choices button.unsupported { opacity: .55; }
   .choices button { text-align: left; padding: 12px 14px; font-size: 15px; text-transform: none; letter-spacing: .02em; border-color: var(--line); min-height: 64px; }
   .choices button small { display: block; color: var(--dim); font-weight: 500; font-size: 13px; margin-top: 3px; }
   .choices button.on { background: #000; color: var(--G); border-color: var(--G); box-shadow: inset 0 0 0 1px var(--G); }
@@ -180,6 +187,7 @@
   <div class="box steps">
     <h2>SKREEN<span style="color:var(--hot)">.</span></h2>
     <p class="lede">Scratch video like a record. Picture and sound go onto one tape, so when the needle moves, both move together.</p>
+    <div class="browser" id="browserBox"><b>Use Chrome on a computer.</b> Skreen needs it to share a tab’s picture and sound, to hear all of an audio interface’s channels, and to switch the WOW. Edge works too.</div>
     <div class="step">
       <h4><i>1</i> What do you want to scratch?</h4>
       <div class="choices" id="pickSrc">
@@ -204,7 +212,7 @@
       <p class="note">Want a beat underneath? <button id="beatStep">＋ Add a beat</button></p>
       <p class="err" id="startErr"></p>
     </div>
-    <p class="note">Works best in <b>Chrome</b>: it can share a tab’s picture and sound, and passes all of an audio interface’s channels. <button id="gateWalk">How it works</button></p>
+    <p class="note"><button id="gateWalk">How it works</button></p>
   </div>
 </div>
 <input type="file" id="vfilePick" accept="video/*,.mov,.mp4,.m4v,.webm" hidden>
@@ -234,6 +242,7 @@
   <nav class="seg tabs" id="tab"><button data-v="scratch">Scratch</button><button data-v="setup">Setup</button><button data-v="feel">Feel</button></nav>
   <div class="spacer"></div>
   <div class="sub" id="latency"></div>
+  <button id="browserBadge" hidden title="Skreen needs Chrome on a computer">⚠ Use Chrome</button>
   <span id="handsBadge"></span>
   <button class="qbtn" id="helpBtn" title="Help (?)" aria-label="Help">?</button>
 </header>
@@ -1313,7 +1322,7 @@ const HELP = {
       ['🥁', 'Beat to scratch over', 'A beat or track that plays straight through at its own level, never on the tape and never through the fader. From another tab: a beat site or player in Chrome or Edge (on Windows, share the whole screen with its sound to bring in any app); that tab goes quiet and plays through here. From a file: played round and round. From spare interface inputs: a drum machine, phone or beat app plugged in. Out: with Skreen, or its own output pair (say, to its own mixer channel). On a Mac, other apps’ sound already plays: set them to the same output device.'],
       ['◎', 'Virtual platter', 'Choose it as the control to scratch by dragging the on-screen platter. No deck needed.'],
       ['▸', 'Output', 'Pick an output your interface doesn’t mix with its own direct monitoring, or turn direct monitoring off, so you hear only the scratch and not the raw tone.'],
-      ['⚠', 'Browser', 'Use Chrome or Firefox. Other browsers may pass only 2 channels in and out, so an interface’s other inputs and outputs (a TX-6’s 12, say) won’t show up. Switching the WOW from here needs Chrome or Edge.'],
+      ['⚠', 'Browser', 'Use Chrome on a computer (Edge works too). Only they can share a tab with its sound; other browsers may pass only 2 audio channels in and out, so an interface’s other inputs and outputs (a TX-6’s 12, say) won’t show up; and switching the WOW from here needs them. Chrome on an iPhone or iPad is Safari inside, so it can’t either. The demo, video files and the camera work everywhere.'],
       ['⏸', 'Off screen', 'LiveSkratch never listens in the background. Switch tabs, minimise the window or lock your phone and it stops every input and pauses; come back and it picks up again. What’s on the tape stays.'],
     ]],
     ['WOW setup', [
@@ -1440,6 +1449,35 @@ $('walkSkip').addEventListener('click', closeWalk);
 $('walkBack').addEventListener('click', () => { if (walkPage > 0) { walkPage--; drawWalk(); } });
 $('walkNext').addEventListener('click', () => { if (walkPage < WALK.length - 1) { walkPage++; drawWalk(); } else closeWalk(); });
 $('gateWalk').addEventListener('click', openWalk);
+
+// ---- Chrome: say it up front. Chromium (Chrome, Edge, Brave…) on a computer does everything; other browsers can't share a
+// tab's sound, may pass only 2 audio channels, and can't switch the WOW. Chrome on an iPhone is Safari inside, so it counts as other.
+const BROWSER = (() => {
+  const ua = navigator.userAgentData;
+  const chromium = !!(ua && ua.brands && ua.brands.some(b => /Chromium/.test(b.brand)));
+  const mobile = ua ? !!ua.mobile : /iPhone|iPad|Android|Mobile/i.test(navigator.userAgent);
+  return { chromium, mobile, ok: chromium && !mobile, tab: !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia) && !mobile };
+})();
+(function browserUI() {
+  const box = $('browserBox');
+  if (BROWSER.ok) {
+    box.className = 'browser ok';
+    box.innerHTML = '<b>✓ You’re in Chrome.</b> Everything works here: sharing a tab with its sound, every channel of an audio interface, and switching the WOW.';
+  } else {
+    box.className = 'browser warn';
+    const where = BROWSER.mobile ? 'on a phone or tablet' : 'in this browser';
+    box.innerHTML = `<b>⚠ Skreen needs Chrome on a computer.</b> ${where[0].toUpperCase() + where.slice(1)}, a browser tab can’t be shared with its sound, an audio interface may show only 2 channels, and the WOW can’t be switched. The demo, video files and the camera still work. ` +
+      'Open this page in Chrome (or Edge) on a Mac or PC.<button class="copy" id="copyLink">Copy link</button>';
+    $('copyLink').onclick = async () => { try { await navigator.clipboard.writeText(location.href); $('copyLink').textContent = 'Copied'; } catch (e) { $('copyLink').textContent = location.href; } };
+    const badge = $('browserBadge'); badge.hidden = false;
+    badge.onclick = () => { openHelp('setup'); [...$('helpBody').querySelectorAll('b')].find(b => b.textContent === 'Browser')?.scrollIntoView({ block: 'center' }); };
+  }
+  if (!BROWSER.tab) {
+    const t = document.querySelector('#pickSrc [data-v="tab"]');
+    if (t) { t.classList.add('unsupported'); t.querySelector('small').textContent = 'Needs Chrome on a computer.'; }
+    const t2 = document.querySelector('#srcSeg [data-v="tab"]'); if (t2) { t2.classList.add('unsupported'); t2.title = 'Sharing a tab needs Chrome on a computer'; }
+  }
+})();
 // Skreen opens on its guided steps; the walkthrough is under How it works and Help.
 
 window.addEventListener('keydown', (e) => {
